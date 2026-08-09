@@ -227,6 +227,9 @@ export async function createStudent(_prevState: CreateStudentState, formData: Fo
     if (!loginEmail || !loginPassword) {
       return { error: "Login email and password are required to create a login.", values };
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
+      return { error: "Enter a valid email address.", values };
+    }
     const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, loginEmail)).limit(1);
     if (existing[0]) {
       return { error: "That email is already in use.", values };

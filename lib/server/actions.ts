@@ -203,18 +203,22 @@ export async function createStudent(_prevState: CreateStudentState, formData: Fo
     profileValues[field.key] = field.widget === "number" ? Number(raw) || 0 : String(raw);
   }
 
-  const [studentRow] = await db.insert(students).values({ fullName, grade, photoInitials }).returning();
+  const newStudentId = await db.transaction(async (tx) => {
+    const [studentRow] = await tx.insert(students).values({ fullName, grade, photoInitials }).returning();
 
-  await db.insert(commonAppProfiles).values({ studentId: studentRow.id, ...profileValues });
+    await tx.insert(commonAppProfiles).values({ studentId: studentRow.id, ...profileValues });
 
-  await db.insert(studentDocuments).values(
-    STANDARD_DOCUMENT_NAMES.map((name) => ({
-      studentId: studentRow.id,
-      name,
-      status: "missing" as const,
-    }))
-  );
+    await tx.insert(studentDocuments).values(
+      STANDARD_DOCUMENT_NAMES.map((name) => ({
+        studentId: studentRow.id,
+        name,
+        status: "missing" as const,
+      }))
+    );
+
+    return studentRow.id;
+  });
 
   revalidatePath("/admin");
-  redirect(`/admin/students/${studentRow.id}`);
+  redirect(`/admin/students/${newStudentId}`);
 }

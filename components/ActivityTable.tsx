@@ -1,4 +1,8 @@
-import type { Activity } from "@/lib/types";
+"use client";
+
+import type { Activity, ActivityType } from "@/lib/types";
+import { EditableField } from "./EditableField";
+import { updateActivityField } from "@/lib/server/actions";
 
 const TYPE_STYLE: Record<Activity["type"], string> = {
   Extracurricular: "bg-ink/5 text-ink-soft border-line",
@@ -6,33 +10,42 @@ const TYPE_STYLE: Record<Activity["type"], string> = {
   "Honors/Awards": "bg-green/15 text-green-deep border-green/30",
 };
 
-export function ActivityTable({ activities }: { activities: Activity[] }) {
+const TYPES: ActivityType[] = ["Extracurricular", "Supercurricular", "Honors/Awards"];
+
+export function ActivityTable({ studentId, activities }: { studentId: string; activities: Activity[] }) {
   if (activities.length === 0) {
     return <p className="text-sm text-ink-soft italic">No activities recorded yet.</p>;
   }
 
+  const save = (activityId: string, field: string) => (value: string) => {
+    updateActivityField(studentId, activityId, field, value);
+  };
+
   return (
     <div className="flex flex-col gap-3">
       {activities.map((a) => (
-        <div key={a.id} className="rounded-lg border border-line bg-paper-raised p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_STYLE[a.type]}`}
-              >
-                {a.type}
-              </span>
-              <h4 className="mt-1.5 font-display text-sm font-bold">{a.position}</h4>
-              <p className="text-sm text-ink-soft">{a.organization}</p>
-            </div>
-            <div className="text-right text-xs text-ink-soft">
-              <p className="font-mono">
-                {a.from} to {a.to}
-              </p>
-              <p>{a.periodLabel}</p>
-            </div>
+        <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4">
+          <span
+            className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_STYLE[a.type]}`}
+          >
+            {a.type}
+          </span>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <EditableField label="Type" value={a.type} editable onSave={save(a.id, "type")} options={TYPES} />
+            <EditableField label="Title" value={a.position} editable onSave={save(a.id, "position")} />
+            <EditableField label="Organization" value={a.organization} editable onSave={save(a.id, "organization")} />
+            <EditableField label="Period" value={a.periodLabel} editable onSave={save(a.id, "periodLabel")} />
+            <EditableField label="From" value={a.from} editable onSave={save(a.id, "from")} mono />
+            <EditableField label="To" value={a.to} editable onSave={save(a.id, "to")} mono />
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">{a.description}</p>
+
+          <EditableField
+            label="Summary"
+            value={a.description}
+            editable
+            onSave={save(a.id, "description")}
+            multiline
+          />
         </div>
       ))}
     </div>

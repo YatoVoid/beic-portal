@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import type { Student } from "@/lib/types";
-import { useRole } from "./RoleContext";
+import { useSession } from "./SessionContext";
 import { EditableField } from "./EditableField";
+import { updateCommonAppField } from "@/lib/server/actions";
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -12,32 +12,28 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 export function CommonAppPanel({ student }: { student: Student }) {
-  const { role } = useRole();
-  const [app, setApp] = useState(student.commonApp);
+  const { role } = useSession();
+  const app = student.commonApp;
   const teacherOnly = role === "teacher";
 
-  const set = <K extends keyof typeof app>(key: K, value: (typeof app)[K]) =>
-    setApp((prev) => ({ ...prev, [key]: value }));
+  const save = (field: string) => (value: string) => {
+    updateCommonAppField(student.id, field, value);
+  };
 
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
         <SectionLabel>Section A, personal information</SectionLabel>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <EditableField label="Date of birth" value={app.dob} editable={teacherOnly} onSave={(v) => set("dob", v)} />
-          <EditableField
-            label="Home address"
-            value={app.homeAddress}
-            editable
-            onSave={(v) => set("homeAddress", v)}
-          />
-          <EditableField label="Phone" value={app.phone} editable onSave={(v) => set("phone", v)} mono />
-          <EditableField label="Languages" value={app.languages} editable onSave={(v) => set("languages", v)} />
+          <EditableField label="Date of birth" value={app.dob} editable={teacherOnly} onSave={save("dob")} />
+          <EditableField label="Home address" value={app.homeAddress} editable onSave={save("homeAddress")} />
+          <EditableField label="Phone" value={app.phone} editable onSave={save("phone")} mono />
+          <EditableField label="Languages" value={app.languages} editable onSave={save("languages")} />
           <EditableField
             label="U.S. visa number"
             value={app.visaNumber ?? ""}
             editable
-            onSave={(v) => set("visaNumber", v)}
+            onSave={save("visaNumber")}
             mono
           />
         </div>
@@ -87,40 +83,41 @@ export function CommonAppPanel({ student }: { student: Student }) {
             label="High school"
             value={app.highSchoolName}
             editable={teacherOnly}
-            onSave={(v) => set("highSchoolName", v)}
+            onSave={save("highSchoolName")}
           />
           <EditableField
             label="Graduation date"
             value={app.graduationDate}
             editable={teacherOnly}
-            onSave={(v) => set("graduationDate", v)}
-            mono
+            onSave={save("graduationDate")}
+            type="date"
           />
           <EditableField
             label="Graduating class size"
             value={String(app.graduatingClassSize)}
             editable={teacherOnly}
-            onSave={(v) => set("graduatingClassSize", Number(v) || 0)}
+            onSave={save("graduatingClassSize")}
             mono
           />
           <EditableField
             label="Cumulative GPA"
             value={app.gpa.toFixed(2)}
             editable={teacherOnly}
-            onSave={(v) => set("gpa", Number(v) || 0)}
+            onSave={save("gpa")}
             mono
           />
           <EditableField
             label="GPA type"
             value={app.gpaType}
             editable={teacherOnly}
-            onSave={(v) => set("gpaType", v === "weighted" ? "weighted" : "unweighted")}
+            onSave={save("gpaType")}
+            options={["weighted", "unweighted"]}
           />
           <EditableField
             label="Career interest"
             value={app.careerInterest}
             editable={teacherOnly}
-            onSave={(v) => set("careerInterest", v)}
+            onSave={save("careerInterest")}
           />
         </div>
       </section>

@@ -4,36 +4,63 @@ Application tracking for Baku Education Information Center. One place for a
 counselor to see every student's pipeline stage, activities, university
 applications, and documents, instead of chasing it all through WhatsApp.
 
-## What's here
+## Requirements
 
-A working prototype with three real students seeded from actual Common App
-data and one real activity record, no backend yet. Everything runs on mock
-data in `lib/data.ts` and resets on page reload.
+- Node 20+
+- Docker (for local Postgres)
 
-- `/admin` — the student list, with search and filters (missing documents,
-  not started)
-- `/admin/students/[id]` — a student's profile, expandable to the full
-  Common App, with Activity, University, and Documents tabs
-
-There's a role switcher in the header (Teacher / Student) that stands in for
-real authentication for now. Teacher gets full edit access, including
-Section B/C/D of the Common App and download on documents. Student can edit
-their own contact details and upload documents, everything else is
-read-only.
-
-## Running it
+## Setup
 
 ```bash
+git clone <repo-url>
+cd beic-portal
 npm install
+cp .env.example .env
+docker compose up -d      # starts Postgres on localhost:5432
+npx drizzle-kit push      # creates the schema
+npm run db:seed           # seeds students + a teacher and student login
 npm run dev
 ```
 
-## What's not here yet
+App runs at `http://localhost:3000` (or the next free port if 3000 is taken).
 
-- No database, no persistence, edits are local component state only
-- No real authentication, the role switcher is a stand-in
-- No file storage, upload marks a document as uploaded but keeps nothing;
-  download shows a note instead of a real file
-- The BEIC logo in `components/Logo.tsx` is a hand-built approximation of
-  the real mark, not the actual vector file. Swap in the real SVG or PNG
-  as soon as it's available.
+## Logins
+
+Seeded by `npm run db:seed`:
+
+| Role    | Email              | Password      |
+|---------|--------------------|---------------|
+| Teacher | murad@beic.az      | beicteacher   |
+| Student | nihat@beic.az      | beicstudent   |
+
+## What it does
+
+- `/login` — email and password sign in
+- `/admin` — student list, teacher only. Search plus filters for missing
+  documents and not-started applications.
+- `/admin/students/[id]` — a student's profile: Common App data, plus
+  Activity, University, and Documents tabs.
+
+A teacher sees every student and can edit everything, including Section
+B/C/D of the Common App, university cycle/status, and document download.
+A student is redirected straight to their own profile, can edit their own
+contact details and upload documents, and can't reach anyone else's record.
+
+## Stack
+
+- Next.js App Router. Server components for data, server actions for
+  mutations (`lib/server/actions.ts`).
+- Postgres via Drizzle ORM (`db/schema.ts`).
+- Sessions: random token in an httpOnly cookie, checked against a
+  `sessions` table (`lib/server/auth.ts`). Passwords hashed with bcrypt.
+- Uploaded documents are written to `./storage/documents/<studentId>/` on
+  disk (gitignored) and served through an authenticated route
+  (`/api/documents/[id]`), teacher only.
+
+## Not done yet
+
+- File storage is local disk. Needs to move to something like Cloudflare
+  R2 or a Hetzner Storage Box before production.
+- No password reset flow.
+- The BEIC logo in `components/Logo.tsx` is a hand-built approximation,
+  not the real vector file. Swap it in when available.

@@ -40,9 +40,9 @@ export function StudentTabs({ student }: { student: Student }) {
       </div>
 
       <div className="pt-6">
-        {tab === "Activity" && <ActivityTable activities={student.activities} />}
-        {tab === "University" && <UniversityTable universities={student.universities} />}
-        {tab === "Documents" && <DocumentsPanel documents={student.documents} />}
+        {tab === "Activity" && <ActivityTable studentId={student.id} activities={student.activities} />}
+        {tab === "University" && <UniversityTable studentId={student.id} universities={student.universities} />}
+        {tab === "Documents" && <DocumentsPanel studentId={student.id} documents={student.documents} />}
       </div>
     </div>
   );

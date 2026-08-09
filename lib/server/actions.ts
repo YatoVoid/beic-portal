@@ -1,0 +1,180 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { mkdir, writeFile, unlink } from "fs/promises";
+import path from "path";
+import { db } from "@/db";
+import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
+import { createSession, destroySession, getCurrentUser, verifyPassword } from "./auth";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
+import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
+
+const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
+
+async function requireUser() {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Not signed in");
+  return user;
+}
+
+async function assertStudentAccess(studentId: string, userId: string, role: string) {
+  if (role === "teacher") return;
+  const rows = await db.select({ userId: students.userId }).from(students).where(eq(students.id, studentId)).limit(1);
+  if (rows[0]?.userId !== userId) throw new Error("Not authorized for this student");
+}
+
+export type LoginState = { error: string | null };
+
+export async function login(_prevState: LoginState, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
+
+  const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  const user = rows[0];
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    return { error: "Incorrect email or password." };
+  }
+
+  await createSession(user.id);
+  redirect("/admin");
+}
+
+export async function logout() {
+  await destroySession();
+  redirect("/login");
+}
+
+const STUDENT_EDITABLE_FIELDS = new Set(["homeAddress", "phone", "languages", "visaNumber"]);
+const TEACHER_ONLY_FIELDS = new Set([
+  "dob",
+  "highSchoolName",
+  "graduationDate",
+  "graduatingClassSize",
+  "gpa",
+  "gpaType",
+  "careerInterest",
+]);
+
+const FIELD_COLUMNS: Record<string, keyof typeof commonAppProfiles.$inferInsert> = {
+  dob: "dob",
+  homeAddress: "homeAddress",
+  phone: "phone",
+  languages: "languages",
+  visaNumber: "visaNumber",
+  highSchoolName: "highSchoolName",
+  graduationDate: "graduationDate",
+  graduatingClassSize: "graduatingClassSize",
+  gpa: "gpa",
+  gpaType: "gpaType",
+  careerInterest: "careerInterest",
+};
+
+export async function updateCommonAppField(studentId: string, field: string, value: string) {
+  const user = await requireUser();
+
+  const allowed = user.role === "teacher" ? new Set([...STUDENT_EDITABLE_FIELDS, ...TEACHER_ONLY_FIELDS]) : STUDENT_EDITABLE_FIELDS;
+  if (!allowed.has(field)) throw new Error("Field is not editable for this role");
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  const column = FIELD_COLUMNS[field];
+  if (!column) throw new Error("Unknown field");
+
+  let stored: string | number = value;
+  if (field === "graduatingClassSize") stored = Number(value) || 0;
+  if (field === "gpa") stored = String(Number(value) || 0);
+  if (field === "gpaType") stored = value === "weighted" ? "weighted" : "unweighted";
+
+  await db
+    .update(commonAppProfiles)
+    .set({ [column]: stored })
+    .where(eq(commonAppProfiles.studentId, studentId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function updateUniversityApplication(
+  studentId: string,
+  universityId: string,
+  patch: { cycle?: ApplicationCycle; status?: ApplicationStatus }
+) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can edit university applications");
+
+  await db.update(universityApplications).set(patch).where(eq(universityApplications.id, universityId));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function uploadStudentDocument(formData: FormData) {
+  const user = await requireUser();
+  const studentId = String(formData.get("studentId") ?? "");
+  const documentId = String(formData.get("documentId") ?? "");
+  const file = formData.get("file") as File | null;
+  if (!file || !studentId || !documentId) throw new Error("Missing upload data");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error(`File is larger than ${MAX_UPLOAD_LABEL}`);
+
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  const dir = path.join(STORAGE_ROOT, studentId);
+  await mkdir(dir, { recursive: true });
+  const storedName = `${documentId}-${file.name}`;
+  const storagePath = path.join(dir, storedName);
+  await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
+
+  await db
+    .update(studentDocuments)
+    .set({
+      status: "uploaded",
+      fileName: file.name,
+      storagePath,
+      uploadedAt: new Date(),
+      uploadedByUserId: user.id,
+    })
+    .where(eq(studentDocuments.id, documentId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function deleteStudentDocument(studentId: string, documentId: string) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can delete documents");
+
+  const rows = await db.select().from(studentDocuments).where(eq(studentDocuments.id, documentId)).limit(1);
+  const doc = rows[0];
+  if (doc?.storagePath) {
+    await unlink(doc.storagePath).catch(() => {});
+  }
+
+  await db
+    .update(studentDocuments)
+    .set({ status: "missing", fileName: null, storagePath: null, uploadedAt: null, uploadedByUserId: null })
+    .where(eq(studentDocuments.id, documentId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+const ACTIVITY_FIELD_COLUMNS: Record<string, keyof typeof activities.$inferInsert> = {
+  type: "type",
+  position: "position",
+  organization: "organization",
+  periodLabel: "periodLabel",
+  from: "fromDate",
+  to: "toDate",
+  description: "description",
+};
+
+export async function updateActivityField(studentId: string, activityId: string, field: string, value: string) {
+  const user = await requireUser();
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  const column = ACTIVITY_FIELD_COLUMNS[field];
+  if (!column) throw new Error("Unknown field");
+
+  await db
+    .update(activities)
+    .set({ [column]: value })
+    .where(eq(activities.id, activityId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}

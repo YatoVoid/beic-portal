@@ -11,3 +11,13 @@ export function notStartedCount(student: Student): number {
 export function commonAppComplete(student: Student): boolean {
   return student.commonApp.dateCompleted !== "";
 }
+
+export function dueSoonCount(student: Student, withinDays = 14): number {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() + withinDays);
+  return student.universities.filter((u) => {
+    if (u.status === "Applied" || !u.dueDate) return false;
+    const due = new Date(u.dueDate);
+    return !Number.isNaN(due.getTime()) && due <= cutoff;
+  }).length;
+}

@@ -1,56 +1,66 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { StudentDocument } from "@/lib/types";
-import { useRole } from "./RoleContext";
+import { useSession } from "./SessionContext";
 import { DocumentStatusBadge } from "./StatusBadge";
+import { uploadStudentDocument, deleteStudentDocument } from "@/lib/server/actions";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
 
-export function DocumentsPanel({ documents }: { documents: StudentDocument[] }) {
-  const { role } = useRole();
-  const [rows, setRows] = useState(documents);
-  const [note, setNote] = useState<string | null>(null);
-
-  const handleUpload = (id: string, file: File) => {
-    setRows((prev) =>
-      prev.map((d) =>
-        d.id === id
-          ? { ...d, status: "uploaded", fileName: file.name, uploadedAt: new Date().toISOString().slice(0, 10) }
-          : d
-      )
-    );
-  };
-
-  const handleDownload = (fileName?: string) => {
-    setNote(`${fileName ?? "This file"} would download here once storage is connected.`);
-    window.setTimeout(() => setNote(null), 3000);
-  };
+export function DocumentsPanel({ studentId, documents }: { studentId: string; documents: StudentDocument[] }) {
+  const { role } = useSession();
 
   return (
-    <div>
-      {note && (
-        <p className="mb-3 rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink-soft">{note}</p>
-      )}
-      <div className="flex flex-col gap-3">
-        {rows.map((d) => (
-          <DocumentRow key={d.id} doc={d} canDownload={role === "teacher"} onUpload={handleUpload} onDownload={handleDownload} />
-        ))}
-      </div>
+    <div className="flex flex-col gap-3">
+      {documents.map((d) => (
+        <DocumentRow key={d.id} studentId={studentId} doc={d} canDelete={role === "teacher"} />
+      ))}
     </div>
   );
 }
 
 function DocumentRow({
+  studentId,
   doc,
-  canDownload,
-  onUpload,
-  onDownload,
+  canDelete,
 }: {
+  studentId: string;
   doc: StudentDocument;
-  canDownload: boolean;
-  onUpload: (id: string, file: File) => void;
-  onDownload: (fileName?: string) => void;
+  canDelete: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFile = (file: File) => {
+    setError(null);
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(`File is larger than ${MAX_UPLOAD_LABEL}.`);
+      return;
+    }
+    const formData = new FormData();
+    formData.set("studentId", studentId);
+    formData.set("documentId", doc.id);
+    formData.set("file", file);
+    startTransition(async () => {
+      try {
+        await uploadStudentDocument(formData);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed.");
+      }
+    });
+  };
+
+  const handleDelete = () => {
+    if (!window.confirm(`Delete ${doc.fileName ?? "this file"}? The student will need to reupload it.`)) return;
+    startTransition(async () => {
+      try {
+        await deleteStudentDocument(studentId, doc.id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Delete failed.");
+      }
+    });
+  };
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -63,6 +73,7 @@ function DocumentRow({
         ) : (
           <p className="text-xs text-rust">Not uploaded yet</p>
         )}
+        {error && <p className="mt-1 text-xs text-rust">{error}</p>}
       </div>
 
       <div className="flex items-center gap-2">
@@ -74,25 +85,34 @@ function DocumentRow({
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) onUpload(doc.id, file);
+            if (file) handleFile(file);
           }}
         />
         <button
           type="button"
+          disabled={pending}
           onClick={() => inputRef.current?.click()}
-          className="rounded-md border border-line px-2.5 py-1 text-xs font-medium hover:border-ink"
+          className="rounded-md border border-line px-2.5 py-1 text-xs font-medium hover:border-ink disabled:opacity-50"
         >
-          Upload
+          {pending ? "Working…" : "Upload"}
         </button>
 
-        {canDownload && (
+        <a
+          href={doc.status === "uploaded" ? `/api/documents/${doc.id}` : undefined}
+          aria-disabled={doc.status !== "uploaded"}
+          className="rounded-md border border-line px-2.5 py-1 text-xs font-medium hover:border-ink aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+        >
+          Download
+        </a>
+
+        {canDelete && (
           <button
             type="button"
-            disabled={doc.status !== "uploaded"}
-            onClick={() => onDownload(doc.fileName)}
-            className="rounded-md border border-line px-2.5 py-1 text-xs font-medium hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={pending || doc.status !== "uploaded"}
+            onClick={handleDelete}
+            className="rounded-md border border-rust px-2.5 py-1 text-xs font-medium text-rust hover:bg-rust/10 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Download
+            Delete
           </button>
         )}
       </div>

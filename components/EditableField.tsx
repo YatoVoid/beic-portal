@@ -2,71 +2,132 @@
 
 import { useState } from "react";
 
+function formatDateDisplay(value: string) {
+  if (!value) return "";
+  const parsed = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
 export function EditableField({
   label,
   value,
   editable,
   onSave,
   mono = false,
+  type = "text",
+  options,
+  multiline = false,
 }: {
   label: string;
   value: string;
   editable: boolean;
-  onSave: (next: string) => void;
+  onSave: (next: string) => void | Promise<void>;
   mono?: boolean;
+  type?: "text" | "date";
+  options?: string[];
+  multiline?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
   if (editing) {
+    const field = options ? (
+      <select
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm"
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    ) : type === "date" ? (
+      <input
+        autoFocus
+        type="date"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm"
+      />
+    ) : multiline ? (
+      <textarea
+        autoFocus
+        rows={3}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1.5 text-sm leading-relaxed"
+      />
+    ) : (
+      <input
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm"
+      />
+    );
+
+    const buttons = (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            onSave(draft);
+            setEditing(false);
+          }}
+          className="rounded-md bg-green px-2 py-1 text-xs font-semibold text-ink"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(value);
+            setEditing(false);
+          }}
+          className="rounded-md border border-line px-2 py-1 text-xs text-ink-soft"
+        >
+          Cancel
+        </button>
+      </>
+    );
+
     return (
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-ink-soft">{label}</span>
-        <div className="flex gap-1.5">
-          <input
-            autoFocus
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              onSave(draft);
-              setEditing(false);
-            }}
-            className="rounded-md bg-green px-2 text-xs font-semibold text-ink"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(value);
-              setEditing(false);
-            }}
-            className="rounded-md border border-line px-2 text-xs text-ink-soft"
-          >
-            Cancel
-          </button>
-        </div>
+        {multiline ? (
+          <div className="flex flex-col gap-1.5">
+            {field}
+            <div className="flex justify-end gap-1.5">{buttons}</div>
+          </div>
+        ) : (
+          <div className="flex gap-1.5">
+            {field}
+            {buttons}
+          </div>
+        )}
       </div>
     );
   }
 
+  const displayValue = type === "date" ? formatDateDisplay(value) : value;
+
   return (
     <div className="group flex flex-col gap-0.5">
       <span className="text-xs font-medium text-ink-soft">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <span className={`text-sm ${mono ? "font-mono" : ""} ${value ? "" : "text-ink-soft italic"}`}>
-          {value || "Not provided"}
+      <div className="flex items-start gap-1.5">
+        <span className={`text-sm ${mono ? "font-mono" : ""} ${displayValue ? "" : "text-ink-soft italic"}`}>
+          {displayValue || "Not provided"}
         </span>
         {editable && (
           <button
             type="button"
             onClick={() => setEditing(true)}
             aria-label={`Edit ${label}`}
-            className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+            className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
           >
             <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-green-deep" fill="none">
               <path

@@ -1,28 +1,24 @@
 "use client";
 
-import { useState } from "react";
 import type { ApplicationCycle, ApplicationStatus, UniversityApplication } from "@/lib/types";
-import { useRole } from "./RoleContext";
+import { useSession } from "./SessionContext";
 import { ApplicationStatusBadge } from "./StatusBadge";
+import { updateUniversityApplication } from "@/lib/server/actions";
 
 const CYCLES: ApplicationCycle[] = ["RD", "REA", "EA", "ED", "Rolling"];
 const STATUSES: ApplicationStatus[] = ["Not Started", "In Process", "Applied"];
 
-export function UniversityTable({ universities }: { universities: UniversityApplication[] }) {
-  const { role } = useRole();
-  const [rows, setRows] = useState(universities);
+export function UniversityTable({ studentId, universities }: { studentId: string; universities: UniversityApplication[] }) {
+  const { role } = useSession();
   const canEdit = role === "teacher";
 
-  const update = (id: string, patch: Partial<UniversityApplication>) =>
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-
-  if (rows.length === 0) {
+  if (universities.length === 0) {
     return <p className="text-sm text-ink-soft italic">No universities added yet.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {rows.map((u) => (
+      {universities.map((u) => (
         <div
           key={u.id}
           className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -36,7 +32,7 @@ export function UniversityTable({ universities }: { universities: UniversityAppl
             {canEdit ? (
               <select
                 value={u.cycle}
-                onChange={(e) => update(u.id, { cycle: e.target.value as ApplicationCycle })}
+                onChange={(e) => updateUniversityApplication(studentId, u.id, { cycle: e.target.value as ApplicationCycle })}
                 className="rounded-md border border-line bg-paper px-2 py-1 text-xs font-medium"
               >
                 {CYCLES.map((c) => (
@@ -52,7 +48,7 @@ export function UniversityTable({ universities }: { universities: UniversityAppl
             {canEdit ? (
               <select
                 value={u.status}
-                onChange={(e) => update(u.id, { status: e.target.value as ApplicationStatus })}
+                onChange={(e) => updateUniversityApplication(studentId, u.id, { status: e.target.value as ApplicationStatus })}
                 className="rounded-md border border-line bg-paper px-2 py-1 text-xs font-medium"
               >
                 {STATUSES.map((s) => (

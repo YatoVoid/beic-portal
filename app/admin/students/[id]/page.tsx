@@ -1,13 +1,21 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProfileHeader } from "@/components/ProfileHeader";
 import { StudentTabs } from "@/components/StudentTabs";
-import { getStudent } from "@/lib/data";
+import { getCurrentUser } from "@/lib/server/auth";
+import { getStudent, getStudentIdForUser } from "@/lib/server/data";
 
 export default async function StudentPage({ params }: PageProps<"/admin/students/[id]">) {
   const { id } = await params;
-  const student = getStudent(id);
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
 
+  if (user.role === "student") {
+    const ownStudentId = await getStudentIdForUser(user.id);
+    if (ownStudentId !== id) notFound();
+  }
+
+  const student = await getStudent(id);
   if (!student) notFound();
 
   return (

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StudentDirectory } from "@/components/StudentDirectory";
 import { getCurrentUser } from "@/lib/server/auth";
@@ -27,10 +28,20 @@ export default async function AdminPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        <h1 className="font-display text-2xl font-extrabold tracking-tight">Students</h1>
-        <p className="mt-1 text-sm text-ink-soft">
-          Every student in the pipeline, with what still needs attention.
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight">Students</h1>
+            <p className="mt-1 text-sm text-ink-soft">
+              Every student in the pipeline, with what still needs attention.
+            </p>
+          </div>
+          <Link
+            href="/admin/students/new"
+            className="shrink-0 rounded-md bg-green px-4 py-2 text-sm font-semibold text-ink hover:bg-green-deep"
+          >
+            Add student
+          </Link>
+        </div>
         <div className="mt-6">
           <StudentDirectory students={students} />
         </div>

@@ -1,29 +1,23 @@
 "use client";
 
+import { useActionState } from "react";
 import { DynamicField } from "./DynamicField";
 import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { STUDENT_FIELD_SECTIONS } from "@/lib/student-fields-shared";
+import { createStudent, type CreateStudentState } from "@/lib/server/actions";
 
-async function noopAction() {}
+const initialState: CreateStudentState = { error: null };
 
-export function StudentCreateForm({
-  fields,
-  action = noopAction,
-  pending = false,
-  error = null,
-}: {
-  fields: StudentFieldDef[];
-  action?: (formData: FormData) => void;
-  pending?: boolean;
-  error?: string | null;
-}) {
+export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
+  const [state, formAction, pending] = useActionState(createStudent, initialState);
+
   const bySection = STUDENT_FIELD_SECTIONS.map((section) => ({
     section,
     fields: fields.filter((f) => f.section === section),
   })).filter((g) => g.fields.length > 0);
 
   return (
-    <form action={action} className="flex flex-col gap-8">
+    <form action={formAction} className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
         <h3 className="font-display text-xs font-bold uppercase tracking-wider text-green-deep">Identity</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -51,7 +45,7 @@ export function StudentCreateForm({
         </section>
       ))}
 
-      {error && <p className="text-sm text-rust">{error}</p>}
+      {state.error && <p className="text-sm text-rust">{state.error}</p>}
 
       <div>
         <button

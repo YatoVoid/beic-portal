@@ -8,7 +8,8 @@ import path from "path";
 import { db } from "@/db";
 import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, verifyPassword } from "./auth";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
+import { getStudentFieldDefs } from "./student-fields";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 
 const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
@@ -177,4 +178,43 @@ export async function updateActivityField(studentId: string, activityId: string,
     .where(eq(activities.id, activityId));
 
   revalidatePath(`/admin/students/${studentId}`);
+}
+
+export type CreateStudentState = { error: string | null };
+
+export async function createStudent(_prevState: CreateStudentState, formData: FormData): Promise<CreateStudentState> {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "teacher") {
+    return { error: "Only a teacher can add a student." };
+  }
+
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  const grade = String(formData.get("grade") ?? "").trim();
+  const photoInitials = String(formData.get("photoInitials") ?? "").trim();
+
+  if (!fullName || !grade || !photoInitials) {
+    return { error: "Full name, grade, and initials are required." };
+  }
+
+  const profileValues: Record<string, string | number> = {};
+  for (const field of getStudentFieldDefs()) {
+    const raw = formData.get(field.key);
+    if (raw === null) continue;
+    profileValues[field.key] = field.widget === "number" ? Number(raw) || 0 : String(raw);
+  }
+
+  const [studentRow] = await db.insert(students).values({ fullName, grade, photoInitials }).returning();
+
+  await db.insert(commonAppProfiles).values({ studentId: studentRow.id, ...profileValues });
+
+  await db.insert(studentDocuments).values(
+    STANDARD_DOCUMENT_NAMES.map((name) => ({
+      studentId: studentRow.id,
+      name,
+      status: "missing" as const,
+    }))
+  );
+
+  revalidatePath("/admin");
+  redirect(`/admin/students/${studentRow.id}`);
 }

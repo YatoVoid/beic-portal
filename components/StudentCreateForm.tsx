@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { DynamicField } from "./DynamicField";
 import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { STUDENT_FIELD_SECTIONS } from "@/lib/student-fields-shared";
@@ -10,6 +10,20 @@ const initialState: CreateStudentState = { error: null };
 
 export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
   const [state, formAction, pending] = useActionState(createStudent, initialState);
+
+  // React 19 form actions reset uncontrolled fields after every submission,
+  // success or failure. Remount inputs with the resubmitted values on
+  // failure so a single bad field doesn't wipe the whole form.
+  const [generation, setGeneration] = useState(0);
+  const seenState = useRef(state);
+  useEffect(() => {
+    if (seenState.current !== state) {
+      seenState.current = state;
+      setGeneration((g) => g + 1);
+    }
+  }, [state]);
+
+  const valueFor = (key: string) => state.values?.[key] ?? "";
 
   const bySection = STUDENT_FIELD_SECTIONS.map((section) => ({
     section,
@@ -21,9 +35,30 @@ export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
       <section className="flex flex-col gap-4">
         <h3 className="font-display text-xs font-bold uppercase tracking-wider text-green-deep">Identity</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <DynamicField name="fullName" label="Full name" widget="text" required />
-          <DynamicField name="grade" label="Grade" widget="text" required />
-          <DynamicField name="photoInitials" label="Initials" widget="text" required />
+          <DynamicField
+            key={`fullName-${generation}`}
+            name="fullName"
+            label="Full name"
+            widget="text"
+            required
+            defaultValue={valueFor("fullName")}
+          />
+          <DynamicField
+            key={`grade-${generation}`}
+            name="grade"
+            label="Grade"
+            widget="text"
+            required
+            defaultValue={valueFor("grade")}
+          />
+          <DynamicField
+            key={`photoInitials-${generation}`}
+            name="photoInitials"
+            label="Initials"
+            widget="text"
+            required
+            defaultValue={valueFor("photoInitials")}
+          />
         </div>
       </section>
 
@@ -33,12 +68,13 @@ export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {sectionFields.map((f) => (
               <DynamicField
-                key={f.key}
+                key={`${f.key}-${generation}`}
                 name={f.key}
                 label={f.label}
                 widget={f.widget}
                 options={f.options}
                 mono={f.mono}
+                defaultValue={valueFor(f.key)}
               />
             ))}
           </div>

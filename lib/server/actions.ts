@@ -180,12 +180,17 @@ export async function updateActivityField(studentId: string, activityId: string,
   revalidatePath(`/admin/students/${studentId}`);
 }
 
-export type CreateStudentState = { error: string | null };
+export type CreateStudentState = { error: string | null; values?: Record<string, string> };
+
+function formValues(formData: FormData): Record<string, string> {
+  return Object.fromEntries(Array.from(formData.entries()).map(([k, v]) => [k, String(v)]));
+}
 
 export async function createStudent(_prevState: CreateStudentState, formData: FormData): Promise<CreateStudentState> {
+  const values = formValues(formData);
   const user = await getCurrentUser();
   if (!user || user.role !== "teacher") {
-    return { error: "Only a teacher can add a student." };
+    return { error: "Only a teacher can add a student.", values };
   }
 
   const fullName = String(formData.get("fullName") ?? "").trim();
@@ -193,7 +198,7 @@ export async function createStudent(_prevState: CreateStudentState, formData: Fo
   const photoInitials = String(formData.get("photoInitials") ?? "").trim();
 
   if (!fullName || !grade || !photoInitials) {
-    return { error: "Full name, grade, and initials are required." };
+    return { error: "Full name, grade, and initials are required.", values };
   }
 
   const profileValues: Record<string, string | number> = {};
@@ -201,6 +206,15 @@ export async function createStudent(_prevState: CreateStudentState, formData: Fo
     const raw = formData.get(field.key);
     if (raw === null) continue;
     profileValues[field.key] = field.widget === "number" ? Number(raw) || 0 : String(raw);
+  }
+
+  const gpa = profileValues["gpa"];
+  if (typeof gpa === "number" && (gpa < 0 || gpa > 5)) {
+    return { error: "GPA must be between 0 and 5.", values };
+  }
+  const graduatingClassSize = profileValues["graduatingClassSize"];
+  if (typeof graduatingClassSize === "number" && graduatingClassSize < 0) {
+    return { error: "Graduating class size can't be negative.", values };
   }
 
   const newStudentId = await db.transaction(async (tx) => {

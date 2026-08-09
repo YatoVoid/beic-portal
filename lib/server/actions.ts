@@ -7,7 +7,7 @@ import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/db";
 import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
-import { createSession, destroySession, getCurrentUser, verifyPassword } from "./auth";
+import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
 import { getStudentFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
@@ -188,6 +188,8 @@ function formValues(formData: FormData): Record<string, string> {
 
 export async function createStudent(_prevState: CreateStudentState, formData: FormData): Promise<CreateStudentState> {
   const values = formValues(formData);
+  delete values.loginPassword; // never echo a password back into retained form state
+
   const user = await getCurrentUser();
   if (!user || user.role !== "teacher") {
     return { error: "Only a teacher can add a student.", values };
@@ -217,21 +219,60 @@ export async function createStudent(_prevState: CreateStudentState, formData: Fo
     return { error: "Graduating class size can't be negative.", values };
   }
 
-  const newStudentId = await db.transaction(async (tx) => {
-    const [studentRow] = await tx.insert(students).values({ fullName, grade, photoInitials }).returning();
+  const createLogin = formData.get("createLogin") === "on";
+  const loginEmail = String(formData.get("loginEmail") ?? "").trim().toLowerCase();
+  const loginPassword = String(formData.get("loginPassword") ?? "");
 
-    await tx.insert(commonAppProfiles).values({ studentId: studentRow.id, ...profileValues });
+  if (createLogin) {
+    if (!loginEmail || !loginPassword) {
+      return { error: "Login email and password are required to create a login.", values };
+    }
+    const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, loginEmail)).limit(1);
+    if (existing[0]) {
+      return { error: "That email is already in use.", values };
+    }
+  }
 
-    await tx.insert(studentDocuments).values(
-      STANDARD_DOCUMENT_NAMES.map((name) => ({
-        studentId: studentRow.id,
-        name,
-        status: "missing" as const,
-      }))
-    );
+  let newStudentId: string;
+  try {
+    newStudentId = await db.transaction(async (tx) => {
+      let newUserId: string | undefined;
+      if (createLogin) {
+        const [userRow] = await tx
+          .insert(users)
+          .values({
+            email: loginEmail,
+            passwordHash: await hashPassword(loginPassword),
+            role: "student",
+            fullName,
+          })
+          .returning();
+        newUserId = userRow.id;
+      }
 
-    return studentRow.id;
-  });
+      const [studentRow] = await tx
+        .insert(students)
+        .values({ fullName, grade, photoInitials, userId: newUserId })
+        .returning();
+
+      await tx.insert(commonAppProfiles).values({ studentId: studentRow.id, ...profileValues });
+
+      await tx.insert(studentDocuments).values(
+        STANDARD_DOCUMENT_NAMES.map((name) => ({
+          studentId: studentRow.id,
+          name,
+          status: "missing" as const,
+        }))
+      );
+
+      return studentRow.id;
+    });
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      return { error: "That email is already in use.", values };
+    }
+    throw err;
+  }
 
   revalidatePath("/admin");
   redirect(`/admin/students/${newStudentId}`);

@@ -25,6 +25,8 @@ export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
 
   const valueFor = (key: string) => state.values?.[key] ?? "";
 
+  const [showLogin, setShowLogin] = useState(state.values?.createLogin === "on");
+
   const bySection = STUDENT_FIELD_SECTIONS.map((section) => ({
     section,
     fields: fields.filter((f) => f.section === section),
@@ -80,6 +82,43 @@ export function StudentCreateForm({ fields }: { fields: StudentFieldDef[] }) {
           </div>
         </section>
       ))}
+
+      <section className="flex flex-col gap-4">
+        <h3 className="font-display text-xs font-bold uppercase tracking-wider text-green-deep">Portal access</h3>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            key={`createLogin-${generation}`}
+            type="checkbox"
+            name="createLogin"
+            defaultChecked={showLogin}
+            onChange={(e) => setShowLogin(e.target.checked)}
+            className="h-4 w-4 rounded border-line"
+          />
+          Create a login for this student
+        </label>
+        {showLogin && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft">Email</span>
+              <input
+                key={`loginEmail-${generation}`}
+                type="email"
+                name="loginEmail"
+                defaultValue={valueFor("loginEmail")}
+                className="w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm focus-visible:border-ink"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft">Password</span>
+              <input
+                type="password"
+                name="loginPassword"
+                className="w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm focus-visible:border-ink"
+              />
+            </label>
+          </div>
+        )}
+      </section>
 
       {state.error && <p className="text-sm text-rust">{state.error}</p>}
 

@@ -38,6 +38,8 @@ Seeded by `npm run db:seed`:
 - `/login` — email and password sign in
 - `/admin` — student list, teacher only. Search plus filters for missing
   documents and not-started applications.
+- `/admin/students/new` — add a student, teacher only. Identity fields
+  plus the full Common App form.
 - `/admin/students/[id]` — a student's profile: Common App data, plus
   Activity, University, and Documents tabs.
 
@@ -56,6 +58,12 @@ contact details and upload documents, and can't reach anyone else's record.
 - Uploaded documents are written to `./storage/documents/<studentId>/` on
   disk (gitignored) and served through an authenticated route
   (`/api/documents/[id]`), teacher only.
+- The "Add student" form's Common App fields aren't hand-listed anywhere.
+  `lib/server/student-fields.ts` walks the `commonAppProfiles` Drizzle
+  columns at runtime and derives a label, input type, and (for enum
+  columns) select options for each one. Add a column to `db/schema.ts`
+  and it shows up in the form automatically, no form or action code to
+  update.
 
 ## Not done yet
 

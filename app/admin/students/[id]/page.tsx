@@ -4,7 +4,7 @@ import { ProfileHeader } from "@/components/ProfileHeader";
 import { StudentTabs } from "@/components/StudentTabs";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getStudent, getStudentIdForUser } from "@/lib/server/data";
-import { getActivityFieldDefs } from "@/lib/server/student-fields";
+import { getActivityFieldDefs, getUniversityFieldDefs } from "@/lib/server/student-fields";
 
 export default async function StudentPage({ params }: PageProps<"/admin/students/[id]">) {
   const { id } = await params;
@@ -20,13 +20,14 @@ export default async function StudentPage({ params }: PageProps<"/admin/students
   if (!student) notFound();
 
   const activityFields = getActivityFieldDefs();
+  const universityFields = getUniversityFieldDefs();
 
   return (
     <>
       <SiteHeader backHref="/admin" backLabel="Students" />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         <ProfileHeader student={student} />
-        <StudentTabs student={student} activityFields={activityFields} />
+        <StudentTabs student={student} activityFields={activityFields} universityFields={universityFields} />
       </main>
     </>
   );

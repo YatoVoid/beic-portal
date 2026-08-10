@@ -1,23 +1,31 @@
 "use client";
 
 import type { ApplicationCycle, ApplicationStatus, UniversityApplication } from "@/lib/types";
+import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { useSession } from "./SessionContext";
 import { ApplicationStatusBadge } from "./StatusBadge";
+import { AddUniversityForm } from "./AddUniversityForm";
 import { updateUniversityApplication } from "@/lib/server/actions";
 
 const CYCLES: ApplicationCycle[] = ["RD", "REA", "EA", "ED", "Rolling"];
 const STATUSES: ApplicationStatus[] = ["Not Started", "In Process", "Applied"];
 
-export function UniversityTable({ studentId, universities }: { studentId: string; universities: UniversityApplication[] }) {
+export function UniversityTable({
+  studentId,
+  universities,
+  fields,
+}: {
+  studentId: string;
+  universities: UniversityApplication[];
+  fields: StudentFieldDef[];
+}) {
   const { role } = useSession();
   const canEdit = role === "teacher";
 
-  if (universities.length === 0) {
-    return <p className="text-sm text-ink-soft italic">No universities added yet.</p>;
-  }
-
   return (
     <div className="flex flex-col gap-3">
+      {universities.length === 0 && <p className="text-sm text-ink-soft italic">No universities added yet.</p>}
+
       {universities.map((u) => (
         <div
           key={u.id}
@@ -63,6 +71,8 @@ export function UniversityTable({ studentId, universities }: { studentId: string
           </div>
         </div>
       ))}
+
+      {canEdit && <AddUniversityForm studentId={studentId} fields={fields} />}
     </div>
   );
 }

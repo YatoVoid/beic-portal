@@ -10,7 +10,15 @@ import { DocumentsPanel } from "./DocumentsPanel";
 const TABS = ["Activity", "University", "Documents"] as const;
 type Tab = (typeof TABS)[number];
 
-export function StudentTabs({ student, activityFields }: { student: Student; activityFields: StudentFieldDef[] }) {
+export function StudentTabs({
+  student,
+  activityFields,
+  universityFields,
+}: {
+  student: Student;
+  activityFields: StudentFieldDef[];
+  universityFields: StudentFieldDef[];
+}) {
   const [tab, setTab] = useState<Tab>("Activity");
 
   return (
@@ -44,7 +52,9 @@ export function StudentTabs({ student, activityFields }: { student: Student; act
         {tab === "Activity" && (
           <ActivityTable studentId={student.id} activities={student.activities} fields={activityFields} />
         )}
-        {tab === "University" && <UniversityTable studentId={student.id} universities={student.universities} />}
+        {tab === "University" && (
+          <UniversityTable studentId={student.id} universities={student.universities} fields={universityFields} />
+        )}
         {tab === "Documents" && <DocumentsPanel studentId={student.id} documents={student.documents} />}
       </div>
     </div>

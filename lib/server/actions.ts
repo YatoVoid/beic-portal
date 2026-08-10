@@ -8,7 +8,7 @@ import path from "path";
 import { db } from "@/db";
 import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
-import { getStudentFieldDefs, getActivityFieldDefs } from "./student-fields";
+import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 
@@ -104,6 +104,31 @@ export async function updateUniversityApplication(
   if (user.role !== "teacher") throw new Error("Only a teacher can edit university applications");
 
   await db.update(universityApplications).set(patch).where(eq(universityApplications.id, universityId));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addUniversityApplication(studentId: string, formData: FormData) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can add a university application");
+
+  const values: Record<string, string> = {};
+  for (const field of getUniversityFieldDefs()) {
+    values[field.key] = String(formData.get(field.key) ?? "");
+  }
+
+  const [existingMax] = await db
+    .select({ max: universityApplications.sortOrder })
+    .from(universityApplications)
+    .where(eq(universityApplications.studentId, studentId))
+    .orderBy(desc(universityApplications.sortOrder))
+    .limit(1);
+
+  await db.insert(universityApplications).values({
+    studentId,
+    sortOrder: (existingMax?.max ?? -1) + 1,
+    ...values,
+  } as typeof universityApplications.$inferInsert);
+
   revalidatePath(`/admin/students/${studentId}`);
 }
 

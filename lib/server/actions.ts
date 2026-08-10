@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { mkdir, writeFile, unlink } from "fs/promises";
@@ -8,7 +8,7 @@ import path from "path";
 import { db } from "@/db";
 import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
-import { getStudentFieldDefs } from "./student-fields";
+import { getStudentFieldDefs, getActivityFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 
@@ -176,6 +176,31 @@ export async function updateActivityField(studentId: string, activityId: string,
     .update(activities)
     .set({ [column]: value })
     .where(eq(activities.id, activityId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addActivity(studentId: string, formData: FormData) {
+  const user = await requireUser();
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  const values: Record<string, string> = {};
+  for (const field of getActivityFieldDefs()) {
+    values[field.key] = String(formData.get(field.key) ?? "");
+  }
+
+  const [existingMax] = await db
+    .select({ max: activities.sortOrder })
+    .from(activities)
+    .where(eq(activities.studentId, studentId))
+    .orderBy(desc(activities.sortOrder))
+    .limit(1);
+
+  await db.insert(activities).values({
+    studentId,
+    sortOrder: (existingMax?.max ?? -1) + 1,
+    ...values,
+  } as typeof activities.$inferInsert);
 
   revalidatePath(`/admin/students/${studentId}`);
 }

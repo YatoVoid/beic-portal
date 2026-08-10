@@ -1,7 +1,9 @@
 "use client";
 
 import type { Activity, ActivityType } from "@/lib/types";
+import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { EditableField } from "./EditableField";
+import { AddActivityForm } from "./AddActivityForm";
 import { updateActivityField } from "@/lib/server/actions";
 
 const TYPE_STYLE: Record<Activity["type"], string> = {
@@ -12,17 +14,23 @@ const TYPE_STYLE: Record<Activity["type"], string> = {
 
 const TYPES: ActivityType[] = ["Extracurricular", "Supercurricular", "Honors/Awards"];
 
-export function ActivityTable({ studentId, activities }: { studentId: string; activities: Activity[] }) {
-  if (activities.length === 0) {
-    return <p className="text-sm text-ink-soft italic">No activities recorded yet.</p>;
-  }
-
+export function ActivityTable({
+  studentId,
+  activities,
+  fields,
+}: {
+  studentId: string;
+  activities: Activity[];
+  fields: StudentFieldDef[];
+}) {
   const save = (activityId: string, field: string) => (value: string) => {
     updateActivityField(studentId, activityId, field, value);
   };
 
   return (
     <div className="flex flex-col gap-3">
+      {activities.length === 0 && <p className="text-sm text-ink-soft italic">No activities recorded yet.</p>}
+
       {activities.map((a) => (
         <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4">
           <span
@@ -48,6 +56,8 @@ export function ActivityTable({ studentId, activities }: { studentId: string; ac
           />
         </div>
       ))}
+
+      <AddActivityForm studentId={studentId} fields={fields} />
     </div>
   );
 }

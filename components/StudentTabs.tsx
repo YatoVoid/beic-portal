@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Student } from "@/lib/types";
+import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { ActivityTable } from "./ActivityTable";
 import { UniversityTable } from "./UniversityTable";
 import { DocumentsPanel } from "./DocumentsPanel";
@@ -9,7 +10,7 @@ import { DocumentsPanel } from "./DocumentsPanel";
 const TABS = ["Activity", "University", "Documents"] as const;
 type Tab = (typeof TABS)[number];
 
-export function StudentTabs({ student }: { student: Student }) {
+export function StudentTabs({ student, activityFields }: { student: Student; activityFields: StudentFieldDef[] }) {
   const [tab, setTab] = useState<Tab>("Activity");
 
   return (
@@ -40,7 +41,9 @@ export function StudentTabs({ student }: { student: Student }) {
       </div>
 
       <div className="pt-6">
-        {tab === "Activity" && <ActivityTable studentId={student.id} activities={student.activities} />}
+        {tab === "Activity" && (
+          <ActivityTable studentId={student.id} activities={student.activities} fields={activityFields} />
+        )}
         {tab === "University" && <UniversityTable studentId={student.id} universities={student.universities} />}
         {tab === "Documents" && <DocumentsPanel studentId={student.id} documents={student.documents} />}
       </div>

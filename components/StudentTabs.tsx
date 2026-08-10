@@ -14,10 +14,12 @@ export function StudentTabs({
   student,
   activityFields,
   universityFields,
+  documentFields,
 }: {
   student: Student;
   activityFields: StudentFieldDef[];
   universityFields: StudentFieldDef[];
+  documentFields: StudentFieldDef[];
 }) {
   const [tab, setTab] = useState<Tab>("Activity");
 
@@ -55,7 +57,9 @@ export function StudentTabs({
         {tab === "University" && (
           <UniversityTable studentId={student.id} universities={student.universities} fields={universityFields} />
         )}
-        {tab === "Documents" && <DocumentsPanel studentId={student.id} documents={student.documents} />}
+        {tab === "Documents" && (
+          <DocumentsPanel studentId={student.id} documents={student.documents} fields={documentFields} />
+        )}
       </div>
     </div>
   );

@@ -2,19 +2,31 @@
 
 import { useRef, useState, useTransition } from "react";
 import type { StudentDocument } from "@/lib/types";
+import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { useSession } from "./SessionContext";
 import { DocumentStatusBadge } from "./StatusBadge";
+import { AddDocumentForm } from "./AddDocumentForm";
 import { uploadStudentDocument, deleteStudentDocument } from "@/lib/server/actions";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
 
-export function DocumentsPanel({ studentId, documents }: { studentId: string; documents: StudentDocument[] }) {
+export function DocumentsPanel({
+  studentId,
+  documents,
+  fields,
+}: {
+  studentId: string;
+  documents: StudentDocument[];
+  fields: StudentFieldDef[];
+}) {
   const { role } = useSession();
+  const isTeacher = role === "teacher";
 
   return (
     <div className="flex flex-col gap-3">
       {documents.map((d) => (
-        <DocumentRow key={d.id} studentId={studentId} doc={d} canDelete={role === "teacher"} />
+        <DocumentRow key={d.id} studentId={studentId} doc={d} canDelete={isTeacher} />
       ))}
+      {isTeacher && <AddDocumentForm studentId={studentId} fields={fields} />}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import path from "path";
 import { db } from "@/db";
 import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
-import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs } from "./student-fields";
+import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 
@@ -176,6 +176,32 @@ export async function deleteStudentDocument(studentId: string, documentId: strin
     .update(studentDocuments)
     .set({ status: "missing", fileName: null, storagePath: null, uploadedAt: null, uploadedByUserId: null })
     .where(eq(studentDocuments.id, documentId));
+
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addDocumentRequirement(studentId: string, formData: FormData) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can add a required document");
+
+  const values: Record<string, string> = {};
+  for (const field of getDocumentFieldDefs()) {
+    values[field.key] = String(formData.get(field.key) ?? "");
+  }
+
+  const [existingMax] = await db
+    .select({ max: studentDocuments.sortOrder })
+    .from(studentDocuments)
+    .where(eq(studentDocuments.studentId, studentId))
+    .orderBy(desc(studentDocuments.sortOrder))
+    .limit(1);
+
+  await db.insert(studentDocuments).values({
+    studentId,
+    status: "missing",
+    sortOrder: (existingMax?.max ?? -1) + 1,
+    ...values,
+  } as typeof studentDocuments.$inferInsert);
 
   revalidatePath(`/admin/students/${studentId}`);
 }

@@ -132,6 +132,14 @@ export async function addUniversityApplication(studentId: string, formData: Form
   revalidatePath(`/admin/students/${studentId}`);
 }
 
+export async function deleteUniversityApplication(studentId: string, universityId: string) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can remove a university application");
+
+  await db.delete(universityApplications).where(eq(universityApplications.id, universityId));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
 export async function uploadStudentDocument(formData: FormData) {
   const user = await requireUser();
   const studentId = String(formData.get("studentId") ?? "");
@@ -206,6 +214,20 @@ export async function addDocumentRequirement(studentId: string, formData: FormDa
   revalidatePath(`/admin/students/${studentId}`);
 }
 
+export async function removeDocumentRequirement(studentId: string, documentId: string) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can remove a required document");
+
+  const rows = await db.select().from(studentDocuments).where(eq(studentDocuments.id, documentId)).limit(1);
+  const doc = rows[0];
+  if (doc?.storagePath) {
+    await unlink(doc.storagePath).catch(() => {});
+  }
+
+  await db.delete(studentDocuments).where(eq(studentDocuments.id, documentId));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
 const ACTIVITY_FIELD_COLUMNS: Record<string, keyof typeof activities.$inferInsert> = {
   type: "type",
   position: "position",
@@ -253,6 +275,14 @@ export async function addActivity(studentId: string, formData: FormData) {
     ...values,
   } as typeof activities.$inferInsert);
 
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function deleteActivity(studentId: string, activityId: string) {
+  const user = await requireUser();
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  await db.delete(activities).where(eq(activities.id, activityId));
   revalidatePath(`/admin/students/${studentId}`);
 }
 

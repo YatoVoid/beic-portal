@@ -5,7 +5,8 @@ import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { useSession } from "./SessionContext";
 import { ApplicationStatusBadge } from "./StatusBadge";
 import { AddUniversityForm } from "./AddUniversityForm";
-import { updateUniversityApplication } from "@/lib/server/actions";
+import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { updateUniversityApplication, deleteUniversityApplication } from "@/lib/server/actions";
 
 const CYCLES: ApplicationCycle[] = ["RD", "REA", "EA", "ED", "Rolling"];
 const STATUSES: ApplicationStatus[] = ["Not Started", "In Process", "Applied"];
@@ -67,6 +68,14 @@ export function UniversityTable({
               </select>
             ) : (
               <ApplicationStatusBadge status={u.status} />
+            )}
+
+            {canEdit && (
+              <ConfirmDeleteButton
+                label="Remove"
+                confirmLabel="Remove this application?"
+                onDelete={() => deleteUniversityApplication(studentId, u.id)}
+              />
             )}
           </div>
         </div>

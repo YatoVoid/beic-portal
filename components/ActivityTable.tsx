@@ -4,7 +4,8 @@ import type { Activity, ActivityType } from "@/lib/types";
 import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { EditableField } from "./EditableField";
 import { AddActivityForm } from "./AddActivityForm";
-import { updateActivityField } from "@/lib/server/actions";
+import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { updateActivityField, deleteActivity } from "@/lib/server/actions";
 
 const TYPE_STYLE: Record<Activity["type"], string> = {
   Extracurricular: "bg-ink/5 text-ink-soft border-line",
@@ -33,11 +34,18 @@ export function ActivityTable({
 
       {activities.map((a) => (
         <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4">
-          <span
-            className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_STYLE[a.type]}`}
-          >
-            {a.type}
-          </span>
+          <div className="flex items-start justify-between gap-2">
+            <span
+              className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_STYLE[a.type]}`}
+            >
+              {a.type}
+            </span>
+            <ConfirmDeleteButton
+              label="Remove"
+              confirmLabel="Remove this activity?"
+              onDelete={() => deleteActivity(studentId, a.id)}
+            />
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <EditableField label="Type" value={a.type} editable onSave={save(a.id, "type")} options={TYPES} />
             <EditableField label="Title" value={a.position} editable onSave={save(a.id, "position")} />

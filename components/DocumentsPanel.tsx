@@ -6,7 +6,8 @@ import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { useSession } from "./SessionContext";
 import { DocumentStatusBadge } from "./StatusBadge";
 import { AddDocumentForm } from "./AddDocumentForm";
-import { uploadStudentDocument, deleteStudentDocument } from "@/lib/server/actions";
+import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { uploadStudentDocument, deleteStudentDocument, removeDocumentRequirement } from "@/lib/server/actions";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
 
 export function DocumentsPanel({
@@ -126,6 +127,14 @@ function DocumentRow({
           >
             Delete
           </button>
+        )}
+
+        {canDelete && (
+          <ConfirmDeleteButton
+            label="Remove"
+            confirmLabel="Remove this requirement?"
+            onDelete={() => removeDocumentRequirement(studentId, doc.id)}
+          />
         )}
       </div>
     </div>

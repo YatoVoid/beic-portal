@@ -25,7 +25,7 @@ export function CommonAppPanel({ student }: { student: Student }) {
       <section className="flex flex-col gap-4">
         <SectionLabel>Section A, personal information</SectionLabel>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <EditableField label="Date of birth" value={app.dob} editable={teacherOnly} onSave={save("dob")} />
+          <EditableField label="Date of birth" value={app.dob} editable={teacherOnly} onSave={save("dob")} type="date" />
           <EditableField label="Home address" value={app.homeAddress} editable onSave={save("homeAddress")} />
           <EditableField label="Phone" value={app.phone} editable onSave={save("phone")} mono />
           <EditableField label="Languages" value={app.languages} editable onSave={save("languages")} />

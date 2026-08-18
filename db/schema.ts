@@ -6,6 +6,7 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: ["teacher", "student"] }).notNull(),
   fullName: text("full_name").notNull(),
+  avatarUpdatedAt: timestamp("avatar_updated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -21,6 +22,7 @@ export const students = pgTable("students", {
   fullName: text("full_name").notNull(),
   grade: text("grade").notNull(),
   photoInitials: text("photo_initials").notNull(),
+  avatarUpdatedAt: timestamp("avatar_updated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

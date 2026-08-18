@@ -95,6 +95,7 @@ export interface Student {
   fullName: string;
   grade: string;
   photoInitials: string;
+  avatarUrl: string | null;
   commonApp: CommonApp;
   activities: Activity[];
   universities: UniversityApplication[];

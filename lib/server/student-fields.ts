@@ -127,6 +127,8 @@ const ACTIVITY_LABEL_OVERRIDES: Record<string, string> = {
 
 const ACTIVITY_WIDGET_OVERRIDES: Record<string, FieldWidget> = {
   description: "textarea",
+  fromDate: "month",
+  toDate: "month",
 };
 
 const ACTIVITY_MONO_FIELDS = new Set(["fromDate", "toDate"]);

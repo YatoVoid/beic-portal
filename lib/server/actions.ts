@@ -13,6 +13,8 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/l
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 
 const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
+const AVATAR_STORAGE_ROOT = path.join(process.cwd(), "storage", "avatars");
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 async function requireUser() {
   const user = await getCurrentUser();
@@ -168,6 +170,39 @@ export async function uploadStudentDocument(formData: FormData) {
     .where(eq(studentDocuments.id, documentId));
 
   revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function uploadStudentAvatar(studentId: string, formData: FormData) {
+  const user = await requireUser();
+  const file = formData.get("file") as File | null;
+  if (!file) throw new Error("Missing image data");
+  if (file.size > MAX_AVATAR_BYTES) throw new Error("Image is too large");
+
+  await assertStudentAccess(studentId, user.id, user.role);
+
+  const dir = path.join(AVATAR_STORAGE_ROOT, "students");
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, `${studentId}.png`), Buffer.from(await file.arrayBuffer()));
+
+  await db.update(students).set({ avatarUpdatedAt: new Date() }).where(eq(students.id, studentId));
+
+  revalidatePath("/admin", "layout");
+}
+
+export async function uploadUserAvatar(formData: FormData) {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can set their own avatar this way");
+  const file = formData.get("file") as File | null;
+  if (!file) throw new Error("Missing image data");
+  if (file.size > MAX_AVATAR_BYTES) throw new Error("Image is too large");
+
+  const dir = path.join(AVATAR_STORAGE_ROOT, "users");
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, `${user.id}.png`), Buffer.from(await file.arrayBuffer()));
+
+  await db.update(users).set({ avatarUpdatedAt: new Date() }).where(eq(users.id, user.id));
+
+  revalidatePath("/admin", "layout");
 }
 
 export async function deleteStudentDocument(studentId: string, documentId: string) {

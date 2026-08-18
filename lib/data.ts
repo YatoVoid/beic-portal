@@ -133,6 +133,7 @@ export const students: Student[] = [
     fullName: "Nihat Muradli",
     grade: "DP1",
     photoInitials: "NM",
+    avatarUrl: null,
     commonApp: {
       dateCompleted: "2026-03-01",
       dob: "2009-05-14",
@@ -195,6 +196,7 @@ export const students: Student[] = [
     fullName: "Aysel Guliyeva",
     grade: "DP2",
     photoInitials: "AG",
+    avatarUrl: null,
     commonApp: {
       dateCompleted: "2026-01-20",
       dob: "2008-11-03",
@@ -273,6 +275,7 @@ export const students: Student[] = [
     fullName: "Kamran Aliyev",
     grade: "11th grade",
     photoInitials: "KA",
+    avatarUrl: null,
     commonApp: {
       dateCompleted: "",
       dob: "2009-02-19",

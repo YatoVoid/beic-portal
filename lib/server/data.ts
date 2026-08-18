@@ -94,6 +94,7 @@ async function assembleStudent(row: typeof studentsTable.$inferSelect): Promise<
     fullName: row.fullName,
     grade: row.grade,
     photoInitials: row.photoInitials,
+    avatarUrl: row.avatarUpdatedAt ? `/api/avatars/student/${row.id}?v=${row.avatarUpdatedAt.getTime()}` : null,
     commonApp: toCommonApp(profile, siblingRows, examRows),
     activities: activityRows.map((a) => ({
       id: a.id,

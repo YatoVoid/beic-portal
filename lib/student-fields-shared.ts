@@ -1,4 +1,4 @@
-export type FieldWidget = "text" | "date" | "number" | "select" | "textarea";
+export type FieldWidget = "text" | "date" | "month" | "number" | "select" | "textarea";
 
 export interface StudentFieldDef {
   key: string;

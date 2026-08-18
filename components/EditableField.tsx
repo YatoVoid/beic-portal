@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toMonthInputValue, formatMonthDisplay } from "@/lib/month";
 
 function formatDateDisplay(value: string) {
   if (!value) return "";
@@ -18,18 +19,21 @@ export function EditableField({
   type = "text",
   options,
   multiline = false,
+  allowPresent = false,
 }: {
   label: string;
   value: string;
   editable: boolean;
   onSave: (next: string) => void | Promise<void>;
   mono?: boolean;
-  type?: "text" | "date";
+  type?: "text" | "date" | "month";
   options?: string[];
   multiline?: boolean;
+  allowPresent?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const isPresent = allowPresent && draft.trim().toLowerCase() === "present";
 
   if (editing) {
     const field = options ? (
@@ -53,6 +57,27 @@ export function EditableField({
         onChange={(e) => setDraft(e.target.value)}
         className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm"
       />
+    ) : type === "month" ? (
+      <div className="flex flex-col gap-1.5">
+        <input
+          autoFocus={!isPresent}
+          type="month"
+          disabled={isPresent}
+          value={isPresent ? "" : toMonthInputValue(draft)}
+          onChange={(e) => setDraft(e.target.value)}
+          className="w-full rounded-md border border-ink bg-paper-raised px-2 py-1 text-sm disabled:opacity-50"
+        />
+        {allowPresent && (
+          <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+            <input
+              type="checkbox"
+              checked={isPresent}
+              onChange={(e) => setDraft(e.target.checked ? "present" : "")}
+            />
+            Currently ongoing
+          </label>
+        )}
+      </div>
     ) : multiline ? (
       <textarea
         autoFocus
@@ -113,7 +138,14 @@ export function EditableField({
     );
   }
 
-  const displayValue = type === "date" ? formatDateDisplay(value) : value;
+  const displayValue =
+    type === "date"
+      ? formatDateDisplay(value)
+      : type === "month"
+        ? allowPresent && value.trim().toLowerCase() === "present"
+          ? "Present"
+          : formatMonthDisplay(value)
+        : value;
 
   return (
     <div className="group flex flex-col gap-0.5">

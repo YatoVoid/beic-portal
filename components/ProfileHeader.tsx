@@ -2,17 +2,31 @@
 
 import { useState } from "react";
 import type { Student } from "@/lib/types";
-import { Avatar } from "./Avatar";
+import { EditableAvatar } from "./EditableAvatar";
 import { CommonAppPanel } from "./CommonAppPanel";
+import { useSession } from "./SessionContext";
+import { uploadStudentAvatar } from "@/lib/server/actions";
 
 export function ProfileHeader({ student }: { student: Student }) {
   const [expanded, setExpanded] = useState(false);
+  const session = useSession();
+  const canEditAvatar = session.role === "teacher" || session.studentId === student.id;
 
   return (
     <div className="rounded-xl border border-line bg-paper-raised">
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <Avatar initials={student.photoInitials} size="lg" />
+          <EditableAvatar
+            initials={student.photoInitials}
+            avatarUrl={student.avatarUrl}
+            size="lg"
+            editable={canEditAvatar}
+            onUpload={async (blob) => {
+              const formData = new FormData();
+              formData.set("file", blob, "avatar.png");
+              await uploadStudentAvatar(student.id, formData);
+            }}
+          />
           <div>
             <h1 className="font-display text-xl font-extrabold tracking-tight">{student.fullName}</h1>
             <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-ink-soft">

@@ -51,8 +51,16 @@ export function ActivityTable({
             <EditableField label="Title" value={a.position} editable onSave={save(a.id, "position")} />
             <EditableField label="Organization" value={a.organization} editable onSave={save(a.id, "organization")} />
             <EditableField label="Period" value={a.periodLabel} editable onSave={save(a.id, "periodLabel")} />
-            <EditableField label="From" value={a.from} editable onSave={save(a.id, "from")} mono />
-            <EditableField label="To" value={a.to} editable onSave={save(a.id, "to")} mono />
+            <EditableField label="From" value={a.from} editable onSave={save(a.id, "from")} mono type="month" />
+            <EditableField
+              label="To"
+              value={a.to}
+              editable
+              onSave={save(a.id, "to")}
+              mono
+              type="month"
+              allowPresent
+            />
           </div>
 
           <EditableField

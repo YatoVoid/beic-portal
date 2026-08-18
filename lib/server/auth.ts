@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { sessions, users, students } from "@/db/schema";
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "beic_session";
 const SESSION_DAYS = 30;
@@ -53,6 +53,7 @@ export async function getCurrentUser() {
       email: users.email,
       role: users.role,
       fullName: users.fullName,
+      avatarUpdatedAt: users.avatarUpdatedAt,
       expiresAt: sessions.expiresAt,
     })
     .from(sessions)
@@ -67,5 +68,29 @@ export async function getCurrentUser() {
     return null;
   }
 
-  return { id: row.id, email: row.email, role: row.role, fullName: row.fullName };
+  if (row.role === "student") {
+    const studentRows = await db
+      .select({ id: students.id, avatarUpdatedAt: students.avatarUpdatedAt })
+      .from(students)
+      .where(eq(students.userId, row.id))
+      .limit(1);
+    const student = studentRows[0];
+    return {
+      id: row.id,
+      email: row.email,
+      role: row.role,
+      fullName: row.fullName,
+      studentId: student?.id ?? null,
+      avatarUrl: student?.avatarUpdatedAt ? `/api/avatars/student/${student.id}?v=${student.avatarUpdatedAt.getTime()}` : null,
+    };
+  }
+
+  return {
+    id: row.id,
+    email: row.email,
+    role: row.role,
+    fullName: row.fullName,
+    studentId: null,
+    avatarUrl: row.avatarUpdatedAt ? `/api/avatars/user/${row.id}?v=${row.avatarUpdatedAt.getTime()}` : null,
+  };
 }

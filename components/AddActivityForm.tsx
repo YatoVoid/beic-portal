@@ -43,6 +43,7 @@ export function AddActivityForm({ studentId, fields }: { studentId: string; fiel
             options={f.options}
             mono={f.mono}
             required={REQUIRED_FIELDS.has(f.key)}
+            allowPresent={f.key === "toDate"}
           />
         ))}
       </div>

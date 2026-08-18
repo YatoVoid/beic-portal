@@ -7,6 +7,8 @@ export interface SessionUser {
   id: string;
   role: Role;
   fullName: string;
+  avatarUrl: string | null;
+  studentId: string | null;
 }
 
 const SessionContext = createContext<SessionUser | null>(null);

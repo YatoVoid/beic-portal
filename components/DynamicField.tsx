@@ -1,6 +1,46 @@
 "use client";
 
+import { useState } from "react";
 import type { FieldWidget } from "@/lib/student-fields-shared";
+import { toMonthInputValue } from "@/lib/month";
+
+function MonthField({
+  name,
+  defaultValue,
+  required,
+  allowPresent,
+  inputClass,
+}: {
+  name: string;
+  defaultValue: string;
+  required?: boolean;
+  allowPresent?: boolean;
+  inputClass: string;
+}) {
+  const [present, setPresent] = useState(allowPresent && defaultValue.trim().toLowerCase() === "present");
+  const [month, setMonth] = useState(toMonthInputValue(defaultValue));
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <input
+        type="month"
+        name={present ? undefined : name}
+        value={month}
+        onChange={(e) => setMonth(e.target.value)}
+        disabled={present}
+        required={required && !present}
+        className={`${inputClass} disabled:opacity-50`}
+      />
+      {present && <input type="hidden" name={name} value="present" />}
+      {allowPresent && (
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+          <input type="checkbox" checked={present} onChange={(e) => setPresent(e.target.checked)} />
+          Currently ongoing
+        </label>
+      )}
+    </div>
+  );
+}
 
 export function DynamicField({
   name,
@@ -10,6 +50,7 @@ export function DynamicField({
   mono = false,
   required = false,
   defaultValue = "",
+  allowPresent = false,
 }: {
   name: string;
   label: string;
@@ -18,6 +59,7 @@ export function DynamicField({
   mono?: boolean;
   required?: boolean;
   defaultValue?: string;
+  allowPresent?: boolean;
 }) {
   const inputClass = `w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm focus-visible:border-ink ${
     mono ? "font-mono" : ""
@@ -39,6 +81,8 @@ export function DynamicField({
         </select>
       ) : widget === "textarea" ? (
         <textarea name={name} defaultValue={defaultValue} rows={3} className={`${inputClass} leading-relaxed`} required={required} />
+      ) : widget === "month" ? (
+        <MonthField name={name} defaultValue={defaultValue} required={required} allowPresent={allowPresent} inputClass={inputClass} />
       ) : (
         <input
           type={widget === "date" ? "date" : widget === "number" ? "number" : "text"}

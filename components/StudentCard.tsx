@@ -12,7 +12,7 @@ export function StudentCard({ student }: { student: Student }) {
       href={`/admin/students/${student.id}`}
       className="group flex items-center gap-4 rounded-xl border border-line bg-paper-raised p-4 transition-colors hover:border-ink focus-visible:border-ink"
     >
-      <Avatar initials={student.photoInitials} size="lg" />
+      <Avatar initials={student.photoInitials} src={student.avatarUrl} size="lg" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="truncate font-display text-base font-bold">{student.fullName}</h3>

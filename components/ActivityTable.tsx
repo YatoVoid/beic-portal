@@ -7,11 +7,7 @@ import { AddActivityForm } from "./AddActivityForm";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { updateActivityField, deleteActivity } from "@/lib/server/actions";
 
-const TYPE_STYLE: Record<Activity["type"], string> = {
-  Extracurricular: "bg-ink/5 text-ink-soft border-line",
-  Supercurricular: "bg-rust/10 text-rust border-rust/30",
-  "Honors/Awards": "bg-green/15 text-green-deep border-green/30",
-};
+const TYPE_BADGE_STYLE = "bg-ink/5 text-ink-soft border-line";
 
 const TYPES: ActivityType[] = ["Extracurricular", "Supercurricular", "Honors/Awards"];
 
@@ -36,7 +32,7 @@ export function ActivityTable({
         <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4">
           <div className="flex items-start justify-between gap-2">
             <span
-              className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_STYLE[a.type]}`}
+              className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TYPE_BADGE_STYLE}`}
             >
               {a.type}
             </span>

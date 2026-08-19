@@ -63,7 +63,7 @@ export function StudentDirectory({ students }: { students: Student[] }) {
         {filtered.length} of {students.length} students
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
         {filtered.map((s) => (
           <StudentCard key={s.id} student={s} />
         ))}

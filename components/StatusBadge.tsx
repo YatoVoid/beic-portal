@@ -1,6 +1,6 @@
 import type { ApplicationStatus, DocumentStatus } from "@/lib/types";
 
-const APP_STATUS_STYLE: Record<ApplicationStatus, string> = {
+export const APP_STATUS_STYLE: Record<ApplicationStatus, string> = {
   Applied: "bg-green/15 text-green-deep border-green/30",
   "In Process": "bg-rust/10 text-rust border-rust/30",
   "Not Started": "bg-ink/5 text-ink-soft border-line",

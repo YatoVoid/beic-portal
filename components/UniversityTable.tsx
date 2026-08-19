@@ -3,7 +3,7 @@
 import type { ApplicationCycle, ApplicationStatus, UniversityApplication } from "@/lib/types";
 import type { StudentFieldDef } from "@/lib/student-fields-shared";
 import { useSession } from "./SessionContext";
-import { ApplicationStatusBadge } from "./StatusBadge";
+import { APP_STATUS_STYLE, ApplicationStatusBadge } from "./StatusBadge";
 import { AddUniversityForm } from "./AddUniversityForm";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { updateUniversityApplication, deleteUniversityApplication } from "@/lib/server/actions";
@@ -58,7 +58,7 @@ export function UniversityTable({
               <select
                 value={u.status}
                 onChange={(e) => updateUniversityApplication(studentId, u.id, { status: e.target.value as ApplicationStatus })}
-                className="rounded-md border border-line bg-paper px-2 py-1 text-xs font-medium"
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${APP_STATUS_STYLE[u.status]}`}
               >
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>

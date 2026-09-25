@@ -54,6 +54,7 @@ function toCommonApp(
       institution: profile.fatherInstitution,
     },
     siblings: siblingRows.map((s) => ({
+      id: s.id,
       firstName: s.firstName,
       surname: s.surname,
       dob: s.dob,
@@ -72,6 +73,14 @@ function toCommonApp(
     ielts: ieltsRow ? (ieltsRow.detail as Student["commonApp"]["ielts"]) : null,
     toefl: toeflRow ? (toeflRow.detail as Student["commonApp"]["toefl"]) : null,
     otherExams,
+    exams: examRows.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      label: e.label,
+      date: e.date,
+      score: e.score,
+      detail: (e.detail as Record<string, string | number> | null) ?? null,
+    })),
   };
 }
 

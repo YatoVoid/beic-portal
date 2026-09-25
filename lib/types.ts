@@ -17,6 +17,7 @@ export interface Parent {
 }
 
 export interface Sibling {
+  id?: string;
   firstName: string;
   surname: string;
   dob: string;
@@ -35,6 +36,15 @@ export interface ExamRow {
   subject: string;
   date: string;
   score: string;
+}
+
+export interface ExamRecord {
+  id: string;
+  kind: "SAT" | "IELTS" | "TOEFL" | "OTHER";
+  label: string;
+  date: string;
+  score: string;
+  detail: Record<string, string | number> | null;
 }
 
 export interface CommonApp {
@@ -61,6 +71,7 @@ export interface CommonApp {
   ielts: { listening: number; reading: number; writing: number; speaking: number; overall: number; date: string; trf: string } | null;
   toefl: { reading: number; listening: number; speaking: number; writing: number; total: number; date: string } | null;
   otherExams: ExamRow[];
+  exams?: ExamRecord[];
 }
 
 export interface Activity {

@@ -24,7 +24,7 @@ export function EditableField({
   label: string;
   value: string;
   editable: boolean;
-  onSave: (next: string) => void | Promise<void>;
+  onSave: (next: string) => void | { error: string | null } | Promise<void | { error: string | null }>;
   mono?: boolean;
   type?: "text" | "date" | "month";
   options?: string[];
@@ -33,7 +33,24 @@ export function EditableField({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const isPresent = allowPresent && draft.trim().toLowerCase() === "present";
+
+  async function commit() {
+    setSaving(true);
+    try {
+      const result = await onSave(draft);
+      if (result && result.error) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (editing) {
     const field = options ? (
@@ -99,11 +116,9 @@ export function EditableField({
       <>
         <button
           type="button"
-          onClick={() => {
-            onSave(draft);
-            setEditing(false);
-          }}
-          className="rounded-md bg-green px-2 py-1 text-xs font-semibold text-ink"
+          disabled={saving}
+          onClick={commit}
+          className="rounded-md bg-green px-2 py-1 text-xs font-semibold text-ink disabled:opacity-60"
         >
           Save
         </button>
@@ -111,6 +126,7 @@ export function EditableField({
           type="button"
           onClick={() => {
             setDraft(value);
+            setError(null);
             setEditing(false);
           }}
           className="rounded-md border border-line px-2 py-1 text-xs text-ink-soft"
@@ -133,6 +149,11 @@ export function EditableField({
             {field}
             {buttons}
           </div>
+        )}
+        {error && (
+          <span role="alert" className="text-xs text-rust">
+            {error}
+          </span>
         )}
       </div>
     );

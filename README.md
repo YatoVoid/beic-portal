@@ -20,6 +20,7 @@ docker compose up -d      # starts Postgres on localhost:5432
 npx drizzle-kit push      # creates the schema
 npm run db:seed           # seeds students + a teacher and student login
 npm run dev
+npm test                  # vitest
 ```
 
 App runs at `http://localhost:3000` (or the next free port if 3000 is taken).
@@ -44,7 +45,7 @@ Seeded by `npm run db:seed`:
   Activity, University, and Documents tabs.
 
 A teacher sees every student and can edit everything, including Section
-B/C/D of the Common App, university cycle/status, and document download.
+B (parents, siblings), C, and D (SAT, IELTS, TOEFL and other exam records), university cycle/status, and document download.
 A student is redirected straight to their own profile, can edit their own
 contact details and upload documents, and can't reach anyone else's record.
 

@@ -1,16 +1,36 @@
 "use server";
 
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/db";
-import { students, commonAppProfiles, universityApplications, studentDocuments, activities, users } from "@/db/schema";
+import {
+  students,
+  commonAppProfiles,
+  universityApplications,
+  studentDocuments,
+  activities,
+  users,
+  siblings,
+  examRecords,
+} from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
 import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
+import {
+  applyExamEdit,
+  buildExam,
+  buildSibling,
+  cleanEmail,
+  cleanSiblingField,
+  cleanText,
+  type ExamInput,
+} from "@/lib/common-app-validation";
+
+export type FieldResult = { error: string | null };
 
 const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
 const AVATAR_STORAGE_ROOT = path.join(process.cwd(), "storage", "avatars");
@@ -19,6 +39,12 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 async function requireUser() {
   const user = await getCurrentUser();
   if (!user) throw new Error("Not signed in");
+  return user;
+}
+
+async function requireTeacher() {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can edit family and exam information");
   return user;
 }
 
@@ -58,6 +84,10 @@ const TEACHER_ONLY_FIELDS = new Set([
   "gpa",
   "gpaType",
   "careerInterest",
+  "parentsMaritalStatus",
+  ...["mother", "father"].flatMap((p) =>
+    ["FirstName", "Surname", "Email", "Phone", "Occupation", "EducationLevel", "Institution"].map((f) => `${p}${f}`)
+  ),
 ]);
 
 const FIELD_COLUMNS: Record<string, keyof typeof commonAppProfiles.$inferInsert> = {
@@ -72,9 +102,15 @@ const FIELD_COLUMNS: Record<string, keyof typeof commonAppProfiles.$inferInsert>
   gpa: "gpa",
   gpaType: "gpaType",
   careerInterest: "careerInterest",
-};
+  parentsMaritalStatus: "parentsMaritalStatus",
+  ...Object.fromEntries(
+    ["mother", "father"].flatMap((p) =>
+      ["FirstName", "Surname", "Email", "Phone", "Occupation", "EducationLevel", "Institution"].map((f) => [`${p}${f}`, `${p}${f}`])
+    )
+  ),
+} as Record<string, keyof typeof commonAppProfiles.$inferInsert>;
 
-export async function updateCommonAppField(studentId: string, field: string, value: string) {
+export async function updateCommonAppField(studentId: string, field: string, value: string): Promise<FieldResult> {
   const user = await requireUser();
 
   const allowed = user.role === "teacher" ? new Set([...STUDENT_EDITABLE_FIELDS, ...TEACHER_ONLY_FIELDS]) : STUDENT_EDITABLE_FIELDS;
@@ -84,7 +120,10 @@ export async function updateCommonAppField(studentId: string, field: string, val
   const column = FIELD_COLUMNS[field];
   if (!column) throw new Error("Unknown field");
 
-  let stored: string | number = value;
+  const cleaned = field.endsWith("Email") ? cleanEmail(value) : cleanText(value);
+  if (!cleaned.ok) return { error: cleaned.error };
+
+  let stored: string | number = cleaned.value;
   if (field === "graduatingClassSize") stored = Number(value) || 0;
   if (field === "gpa") stored = String(Number(value) || 0);
   if (field === "gpaType") stored = value === "weighted" ? "weighted" : "unweighted";
@@ -95,6 +134,7 @@ export async function updateCommonAppField(studentId: string, field: string, val
     .where(eq(commonAppProfiles.studentId, studentId));
 
   revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
 }
 
 export async function updateUniversityApplication(
@@ -283,7 +323,7 @@ export async function updateActivityField(studentId: string, activityId: string,
   await db
     .update(activities)
     .set({ [column]: value })
-    .where(eq(activities.id, activityId));
+    .where(and(eq(activities.id, activityId), eq(activities.studentId, studentId)));
 
   revalidatePath(`/admin/students/${studentId}`);
 }
@@ -317,7 +357,106 @@ export async function deleteActivity(studentId: string, activityId: string) {
   const user = await requireUser();
   await assertStudentAccess(studentId, user.id, user.role);
 
-  await db.delete(activities).where(eq(activities.id, activityId));
+  await db.delete(activities).where(and(eq(activities.id, activityId), eq(activities.studentId, studentId)));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addSibling(studentId: string, formData: FormData): Promise<FieldResult> {
+  await requireTeacher();
+
+  const built = buildSibling(Object.fromEntries(Array.from(formData.entries()).map(([k, v]) => [k, String(v)])));
+  if (!built.ok) return { error: built.error };
+
+  const [existingMax] = await db
+    .select({ max: siblings.sortOrder })
+    .from(siblings)
+    .where(eq(siblings.studentId, studentId))
+    .orderBy(desc(siblings.sortOrder))
+    .limit(1);
+
+  await db.insert(siblings).values({ studentId, sortOrder: (existingMax?.max ?? -1) + 1, ...built.value });
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function updateSiblingField(
+  studentId: string,
+  siblingId: string,
+  field: string,
+  value: string
+): Promise<FieldResult> {
+  await requireTeacher();
+
+  const cleaned = cleanSiblingField(field, value);
+  if (!cleaned.ok) return { error: cleaned.error };
+
+  await db
+    .update(siblings)
+    .set({ [field]: cleaned.value })
+    .where(and(eq(siblings.id, siblingId), eq(siblings.studentId, studentId)));
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function deleteSibling(studentId: string, siblingId: string) {
+  await requireTeacher();
+
+  await db.delete(siblings).where(and(eq(siblings.id, siblingId), eq(siblings.studentId, studentId)));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addExam(studentId: string, formData: FormData): Promise<FieldResult> {
+  await requireTeacher();
+
+  const built = buildExam(Object.fromEntries(Array.from(formData.entries()).map(([k, v]) => [k, String(v)])) as unknown as ExamInput);
+  if (!built.ok) return { error: built.error };
+
+  const [existingMax] = await db
+    .select({ max: examRecords.sortOrder })
+    .from(examRecords)
+    .where(eq(examRecords.studentId, studentId))
+    .orderBy(desc(examRecords.sortOrder))
+    .limit(1);
+
+  await db.insert(examRecords).values({ studentId, sortOrder: (existingMax?.max ?? -1) + 1, ...built.value });
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function updateExamField(
+  studentId: string,
+  examId: string,
+  field: string,
+  value: string
+): Promise<FieldResult> {
+  await requireTeacher();
+
+  const [row] = await db
+    .select()
+    .from(examRecords)
+    .where(and(eq(examRecords.id, examId), eq(examRecords.studentId, studentId)))
+    .limit(1);
+  if (!row) return { error: "Exam record not found" };
+
+  const edited = applyExamEdit(row, field, value);
+  if (!edited.ok) return { error: edited.error };
+
+  await db
+    .update(examRecords)
+    .set(edited.value)
+    .where(and(eq(examRecords.id, examId), eq(examRecords.studentId, studentId)));
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function deleteExam(studentId: string, examId: string) {
+  await requireTeacher();
+
+  await db.delete(examRecords).where(and(eq(examRecords.id, examId), eq(examRecords.studentId, studentId)));
   revalidatePath(`/admin/students/${studentId}`);
 }
 

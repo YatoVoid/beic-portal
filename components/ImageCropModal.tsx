@@ -23,6 +23,7 @@ export function ImageCropModal({
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; startOffset: { x: number; y: number } } | null>(null);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export function ImageCropModal({
   function handlePointerDown(e: React.PointerEvent) {
     (e.target as Element).setPointerCapture(e.pointerId);
     dragRef.current = { startX: e.clientX, startY: e.clientY, startOffset: offset };
+    setDragging(true);
   }
 
   function handlePointerMove(e: React.PointerEvent) {
@@ -59,6 +61,7 @@ export function ImageCropModal({
 
   function handlePointerUp() {
     dragRef.current = null;
+    setDragging(false);
   }
 
   function handleZoomChange(next: number) {
@@ -104,7 +107,7 @@ export function ImageCropModal({
 
         <div
           className="mx-auto touch-none select-none overflow-hidden rounded-full border-2 border-line"
-          style={{ width: CONTAINER_SIZE, height: CONTAINER_SIZE, cursor: dragRef.current ? "grabbing" : "grab" }}
+          style={{ width: CONTAINER_SIZE, height: CONTAINER_SIZE, cursor: dragging ? "grabbing" : "grab" }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

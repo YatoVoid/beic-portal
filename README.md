@@ -17,13 +17,35 @@ cd beic-portal
 npm install
 cp .env.example .env
 docker compose up -d      # starts Postgres on localhost:5432
-npx drizzle-kit push      # creates the schema
+npm run db:migrate        # creates the schema
 npm run db:seed           # seeds students + a teacher and student login
 npm run dev
 npm test                  # vitest
 ```
 
 App runs at `http://localhost:3000` (or the next free port if 3000 is taken).
+
+## Database migrations
+
+The schema lives in `db/schema.ts`. Every change to it ships as a SQL file
+in `db/migrations/`, committed with the code.
+
+To change the schema:
+
+1. Edit `db/schema.ts`.
+2. `npm run db:generate` writes the next numbered migration. Read the SQL
+   before committing it, especially for renames and dropped columns.
+3. `npm run db:migrate` applies it locally.
+4. Commit the schema change and the migration together.
+
+In production, `npm start` runs `db:migrate` before starting the server.
+It applies only migrations the database hasn't seen yet (tracked in the
+`drizzle.__drizzle_migrations` table) and does nothing if it's up to date.
+If a migration fails, the server doesn't start.
+
+Don't run `npx drizzle-kit push` against production. It changes the live
+schema to match the code directly, with no reviewed SQL and no record of
+what changed.
 
 ## Logins
 

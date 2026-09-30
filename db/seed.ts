@@ -7,6 +7,7 @@ import {
   commonAppProfiles,
   siblings,
   examRecords,
+  schoolRecords,
   activities,
   universityApplications,
   studentDocuments,
@@ -91,6 +92,12 @@ async function main() {
           gradeOrYear: sib.gradeOrYear,
           school: sib.school,
         }))
+      );
+    }
+
+    if (app.schools.length > 0) {
+      await db.insert(schoolRecords).values(
+        app.schools.map((school, i) => ({ studentId: studentRow.id, sortOrder: i, ...school }))
       );
     }
 

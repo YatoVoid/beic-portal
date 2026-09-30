@@ -73,6 +73,18 @@ export const siblings = pgTable("siblings", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
+export const schoolRecords = pgTable("school_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  schoolName: text("school_name").notNull(),
+  cityCountry: text("city_country").notNull().default(""),
+  curriculum: text("curriculum").notNull().default(""),
+  fromDate: text("from_date").notNull(),
+  toDate: text("to_date").notNull(),
+  subjects: jsonb("subjects").$type<string[]>().notNull().default([]),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
 export const examRecords = pgTable("exam_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),

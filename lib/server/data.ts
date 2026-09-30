@@ -6,6 +6,7 @@ import {
   commonAppProfiles,
   siblings as siblingsTable,
   examRecords,
+  schoolRecords,
   activities as activitiesTable,
   universityApplications,
   studentDocuments,
@@ -15,7 +16,8 @@ import type { Student, ExamRow } from "@/lib/types";
 function toCommonApp(
   profile: typeof commonAppProfiles.$inferSelect,
   siblingRows: (typeof siblingsTable.$inferSelect)[],
-  examRows: (typeof examRecords.$inferSelect)[]
+  examRows: (typeof examRecords.$inferSelect)[],
+  schoolRows: (typeof schoolRecords.$inferSelect)[]
 ): Student["commonApp"] {
   const sat: ExamRow[] = examRows
     .filter((e) => e.kind === "SAT")
@@ -68,7 +70,15 @@ function toCommonApp(
     gpa: Number(profile.gpa),
     gpaType: profile.gpaType,
     careerInterest: profile.careerInterest,
-    previousSchools: [],
+    schools: schoolRows.map((r) => ({
+      id: r.id,
+      schoolName: r.schoolName,
+      cityCountry: r.cityCountry,
+      curriculum: r.curriculum,
+      fromDate: r.fromDate,
+      toDate: r.toDate,
+      subjects: r.subjects,
+    })),
     sat,
     ielts: ieltsRow ? (ieltsRow.detail as Student["commonApp"]["ielts"]) : null,
     toefl: toeflRow ? (toeflRow.detail as Student["commonApp"]["toefl"]) : null,
@@ -85,10 +95,11 @@ function toCommonApp(
 }
 
 async function assembleStudent(row: typeof studentsTable.$inferSelect): Promise<Student> {
-  const [profile, siblingRows, examRows, activityRows, universityRows, documentRows] = await Promise.all([
+  const [profile, siblingRows, examRows, schoolRows, activityRows, universityRows, documentRows] = await Promise.all([
     db.select().from(commonAppProfiles).where(eq(commonAppProfiles.studentId, row.id)).then((r) => r[0]),
     db.select().from(siblingsTable).where(eq(siblingsTable.studentId, row.id)).orderBy(siblingsTable.sortOrder),
     db.select().from(examRecords).where(eq(examRecords.studentId, row.id)).orderBy(examRecords.sortOrder),
+    db.select().from(schoolRecords).where(eq(schoolRecords.studentId, row.id)).orderBy(schoolRecords.sortOrder),
     db.select().from(activitiesTable).where(eq(activitiesTable.studentId, row.id)).orderBy(activitiesTable.sortOrder),
     db
       .select()
@@ -104,7 +115,7 @@ async function assembleStudent(row: typeof studentsTable.$inferSelect): Promise<
     grade: row.grade,
     photoInitials: row.photoInitials,
     avatarUrl: row.avatarUpdatedAt ? `/api/avatars/student/${row.id}?v=${row.avatarUpdatedAt.getTime()}` : null,
-    commonApp: toCommonApp(profile, siblingRows, examRows),
+    commonApp: toCommonApp(profile, siblingRows, examRows, schoolRows),
     activities: activityRows.map((a) => ({
       id: a.id,
       type: a.type,

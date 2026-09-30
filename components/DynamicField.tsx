@@ -4,29 +4,33 @@ import { useState } from "react";
 import type { FieldWidget } from "@/lib/student-fields-shared";
 import { toMonthInputValue } from "@/lib/month";
 
-function MonthField({
+function PickerField({
+  type,
   name,
   defaultValue,
   required,
   allowPresent,
+  presentLabel,
   inputClass,
 }: {
+  type: "date" | "month";
   name: string;
   defaultValue: string;
   required?: boolean;
   allowPresent?: boolean;
+  presentLabel: string;
   inputClass: string;
 }) {
   const [present, setPresent] = useState(allowPresent && defaultValue.trim().toLowerCase() === "present");
-  const [month, setMonth] = useState(toMonthInputValue(defaultValue));
+  const [value, setValue] = useState(type === "month" ? toMonthInputValue(defaultValue) : defaultValue);
 
   return (
     <div className="flex flex-col gap-1.5">
       <input
-        type="month"
+        type={type}
         name={present ? undefined : name}
-        value={month}
-        onChange={(e) => setMonth(e.target.value)}
+        value={present ? "" : value}
+        onChange={(e) => setValue(e.target.value)}
         disabled={present}
         required={required && !present}
         className={`${inputClass} disabled:opacity-50`}
@@ -35,7 +39,7 @@ function MonthField({
       {allowPresent && (
         <label className="flex items-center gap-1.5 text-xs text-ink-soft">
           <input type="checkbox" checked={present} onChange={(e) => setPresent(e.target.checked)} />
-          Currently ongoing
+          {presentLabel}
         </label>
       )}
     </div>
@@ -51,6 +55,7 @@ export function DynamicField({
   required = false,
   defaultValue = "",
   allowPresent = false,
+  presentLabel = "Currently ongoing",
 }: {
   name: string;
   label: string;
@@ -60,6 +65,7 @@ export function DynamicField({
   required?: boolean;
   defaultValue?: string;
   allowPresent?: boolean;
+  presentLabel?: string;
 }) {
   const inputClass = `w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm focus-visible:border-ink ${
     mono ? "font-mono" : ""
@@ -81,8 +87,16 @@ export function DynamicField({
         </select>
       ) : widget === "textarea" ? (
         <textarea name={name} defaultValue={defaultValue} rows={3} className={`${inputClass} leading-relaxed`} required={required} />
-      ) : widget === "month" ? (
-        <MonthField name={name} defaultValue={defaultValue} required={required} allowPresent={allowPresent} inputClass={inputClass} />
+      ) : widget === "month" || (widget === "date" && allowPresent) ? (
+        <PickerField
+          type={widget}
+          name={name}
+          defaultValue={defaultValue}
+          required={required}
+          allowPresent={allowPresent}
+          presentLabel={presentLabel}
+          inputClass={inputClass}
+        />
       ) : (
         <input
           type={widget === "date" ? "date" : widget === "number" ? "number" : "text"}

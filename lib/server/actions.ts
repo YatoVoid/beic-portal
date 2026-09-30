@@ -15,6 +15,7 @@ import {
   users,
   siblings,
   examRecords,
+  schoolRecords,
 } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
 import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
@@ -22,7 +23,9 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/l
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 import {
   applyExamEdit,
+  applySchoolEdit,
   buildExam,
+  buildSchool,
   buildSibling,
   cleanEmail,
   cleanSiblingField,
@@ -44,7 +47,7 @@ async function requireUser() {
 
 async function requireTeacher() {
   const user = await requireUser();
-  if (user.role !== "teacher") throw new Error("Only a teacher can edit family and exam information");
+  if (user.role !== "teacher") throw new Error("Only a teacher can edit family, school, and exam information");
   return user;
 }
 
@@ -404,6 +407,53 @@ export async function deleteSibling(studentId: string, siblingId: string) {
   await requireTeacher();
 
   await db.delete(siblings).where(and(eq(siblings.id, siblingId), eq(siblings.studentId, studentId)));
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function addSchool(studentId: string, formData: FormData): Promise<FieldResult> {
+  await requireTeacher();
+
+  const built = buildSchool(Object.fromEntries(Array.from(formData.entries()).map(([k, v]) => [k, String(v)])));
+  if (!built.ok) return { error: built.error };
+
+  const [existingMax] = await db
+    .select({ max: schoolRecords.sortOrder })
+    .from(schoolRecords)
+    .where(eq(schoolRecords.studentId, studentId))
+    .orderBy(desc(schoolRecords.sortOrder))
+    .limit(1);
+
+  await db.insert(schoolRecords).values({ studentId, sortOrder: (existingMax?.max ?? -1) + 1, ...built.value });
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function updateSchoolField(
+  studentId: string,
+  schoolId: string,
+  field: string,
+  value: string
+): Promise<FieldResult> {
+  await requireTeacher();
+
+  const scope = and(eq(schoolRecords.id, schoolId), eq(schoolRecords.studentId, studentId));
+  const [row] = await db.select().from(schoolRecords).where(scope).limit(1);
+  if (!row) return { error: "School record not found" };
+
+  const built = applySchoolEdit(row, field, value);
+  if (!built.ok) return { error: built.error };
+
+  await db.update(schoolRecords).set(built.value).where(scope);
+
+  revalidatePath(`/admin/students/${studentId}`);
+  return { error: null };
+}
+
+export async function deleteSchool(studentId: string, schoolId: string) {
+  await requireTeacher();
+
+  await db.delete(schoolRecords).where(and(eq(schoolRecords.id, schoolId), eq(schoolRecords.studentId, studentId)));
   revalidatePath(`/admin/students/${studentId}`);
 }
 

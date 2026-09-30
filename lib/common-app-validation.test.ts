@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { applyExamEdit, buildExam, buildSibling, cleanDate, cleanEmail, cleanSiblingField } from "./common-app-validation";
+import {
+  applyExamEdit,
+  applySchoolEdit,
+  buildExam,
+  buildSchool,
+  buildSibling,
+  cleanDate,
+  cleanEmail,
+  cleanSiblingField,
+  parseSubjects,
+} from "./common-app-validation";
 
 describe("buildExam", () => {
   it("accepts an SAT score and defaults the label", () => {
@@ -94,5 +104,50 @@ describe("cleanEmail and cleanDate", () => {
     expect(cleanDate("2026-02-28").ok).toBe(true);
     expect(cleanDate("2026-02-30").ok).toBe(false);
     expect(cleanDate("02/03/2026").ok).toBe(false);
+  });
+});
+
+describe("schools", () => {
+  const base = { schoolName: "European Azerbaijan School", curriculum: "IGCSE", fromDate: "2021-09-01", toDate: "2026-06-01" };
+
+  it("builds a school and splits subjects", () => {
+    const r = buildSchool({ ...base, subjects: " Mathematics, Physics,\nGeography ,, " });
+    expect(r).toEqual({
+      ok: true,
+      value: { ...base, cityCountry: "", subjects: ["Mathematics", "Physics", "Geography"] },
+    });
+  });
+
+  it("accepts currently enrolled with no end date", () => {
+    expect(buildSchool({ ...base, toDate: "present" })).toMatchObject({ ok: true, value: { toDate: "present" } });
+  });
+
+  it.each([
+    [{ schoolName: "" }, /School name/],
+    [{ fromDate: "present" }, /From/],
+    [{ fromDate: "" }, /From/],
+    [{ fromDate: "2021-02-30" }, /From/],
+    [{ toDate: "09/2021" }, /To/],
+    [{ toDate: "" }, /To/],
+    [{ fromDate: "2022-01-01", toDate: "2021-12-01" }, /on or after/],
+  ])("rejects %j", (override, message) => {
+    const r = buildSchool({ ...base, ...override });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(message);
+  });
+
+  it("drops duplicate subjects case-insensitively and caps the count", () => {
+    expect(parseSubjects("Maths, maths, MATHS")).toEqual({ ok: true, value: ["Maths"] });
+    expect(parseSubjects(Array.from({ length: 21 }, (_, i) => `S${i}`).join(",")).ok).toBe(false);
+  });
+
+  it("re-checks the date range when one end is edited", () => {
+    const row = { ...base, cityCountry: "", subjects: ["Mathematics"] };
+    expect(applySchoolEdit(row, "toDate", "2020-01-01").ok).toBe(false);
+    expect(applySchoolEdit(row, "subjects", "Mathematics, Chemistry")).toMatchObject({
+      ok: true,
+      value: { subjects: ["Mathematics", "Chemistry"], fromDate: "2021-09-01" },
+    });
+    expect(applySchoolEdit(row, "studentId", "x").ok).toBe(false);
   });
 });

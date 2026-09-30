@@ -45,7 +45,8 @@ Seeded by `npm run db:seed`:
   Activity, University, and Documents tabs.
 
 A teacher sees every student and can edit everything, including Section
-B (parents, siblings), C, and D (SAT, IELTS, TOEFL and other exam records), university cycle/status, and document download.
+B (parents, siblings), C (including schools attended, with dates,
+curriculum, and subjects), and D (SAT, IELTS, TOEFL and other exam records), university cycle/status, and document download.
 A student is redirected straight to their own profile, can edit their own
 contact details and upload documents, and can't reach anyone else's record.
 

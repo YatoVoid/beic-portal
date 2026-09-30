@@ -5,6 +5,7 @@ import { useSession } from "./SessionContext";
 import { EditableField } from "./EditableField";
 import { SiblingsEditor } from "./SiblingsEditor";
 import { ExamRecords } from "./ExamRecords";
+import { SchoolHistory } from "./SchoolHistory";
 import { updateCommonAppField } from "@/lib/server/actions";
 
 function SectionLabel({ children }: { children: string }) {
@@ -101,6 +102,7 @@ export function CommonAppPanel({ student }: { student: Student }) {
             onSave={save("careerInterest")}
           />
         </div>
+        <SchoolHistory studentId={student.id} schools={app.schools} editable={teacherOnly} />
       </section>
 
       <section className="flex flex-col gap-4">

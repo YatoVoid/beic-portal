@@ -25,11 +25,14 @@ export interface Sibling {
   school: string;
 }
 
-export interface PreviousSchool {
-  name: string;
+export interface SchoolRecord {
+  id?: string;
+  schoolName: string;
   cityCountry: string;
-  gradesAttended: string;
-  dates: string;
+  curriculum: string;
+  fromDate: string;
+  toDate: string;
+  subjects: string[];
 }
 
 export interface ExamRow {
@@ -66,7 +69,7 @@ export interface CommonApp {
   gpa: number;
   gpaType: "weighted" | "unweighted";
   careerInterest: string;
-  previousSchools: PreviousSchool[];
+  schools: SchoolRecord[];
   sat: ExamRow[];
   ielts: { listening: number; reading: number; writing: number; speaking: number; overall: number; date: string; trf: string } | null;
   toefl: { reading: number; listening: number; speaking: number; writing: number; total: number; date: string } | null;

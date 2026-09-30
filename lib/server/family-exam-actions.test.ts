@@ -48,13 +48,16 @@ vi.mock("@/db", () => {
 
 import {
   addExam,
+  addSchool,
   addSibling,
   deleteActivity,
   deleteExam,
+  deleteSchool,
   deleteSibling,
   updateActivityField,
   updateCommonAppField,
   updateExamField,
+  updateSchoolField,
   updateSiblingField,
 } from "./actions";
 
@@ -85,6 +88,9 @@ describe("student role is rejected everywhere", () => {
     ["addExam", () => addExam(STUDENT_ID, form({ kind: "SAT", score: "1200" }))],
     ["updateExamField", () => updateExamField(STUDENT_ID, "e1", "score", "1200")],
     ["deleteExam", () => deleteExam(STUDENT_ID, "e1")],
+    ["addSchool", () => addSchool(STUDENT_ID, form({ schoolName: "X", fromDate: "2020-09-01", toDate: "2027-06-01" }))],
+    ["updateSchoolField", () => updateSchoolField(STUDENT_ID, "sc1", "subjects", "Maths")],
+    ["deleteSchool", () => deleteSchool(STUDENT_ID, "sc1")],
     ["updateCommonAppField motherEmail", () => updateCommonAppField(STUDENT_ID, "motherEmail", "a@b.co")],
     ["updateCommonAppField parentsMaritalStatus", () => updateCommonAppField(STUDENT_ID, "parentsMaritalStatus", "Divorced")],
   ];
@@ -173,6 +179,51 @@ describe("teacher: exams", () => {
     expect(state.writes).toEqual([]);
     expect(await updateExamField(STUDENT_ID, "e1", "score", "1550")).toEqual({ error: null });
     expect(state.writes[0].payload).toMatchObject({ kind: "SAT", score: "1550" });
+  });
+});
+
+describe("teacher: schools", () => {
+  const sqlOf = (where: unknown) => new PgDialect().sqlToQuery(where as Parameters<PgDialect["sqlToQuery"]>[0]);
+  const row = {
+    schoolName: "European Azerbaijan School",
+    cityCountry: "Baku",
+    curriculum: "IGCSE",
+    fromDate: "2021-09-01",
+    toDate: "2027-06-01",
+    subjects: ["Mathematics"],
+  };
+
+  it("adds a school with parsed subjects after the current last one", async () => {
+    state.selectRows = [{ max: 0 }];
+    const r = await addSchool(
+      STUDENT_ID,
+      form({ ...row, subjects: "Mathematics, Science, Geography", toDate: "2026-06-01" })
+    );
+    expect(r).toEqual({ error: null });
+    expect(state.writes[0].payload).toMatchObject({
+      studentId: STUDENT_ID,
+      sortOrder: 1,
+      subjects: ["Mathematics", "Science", "Geography"],
+    });
+  });
+
+  it("does not write an inverted date range", async () => {
+    const r = await addSchool(STUDENT_ID, form({ ...row, subjects: "", fromDate: "2022-01-01", toDate: "2021-01-01" }));
+    expect(r.error).toBeTruthy();
+    expect(state.writes).toEqual([]);
+  });
+
+  it("returns not found for another student's school and scopes the lookup", async () => {
+    state.selectRows = [];
+    expect(await updateSchoolField(STUDENT_ID, "sc-other", "schoolName", "X")).toEqual({ error: "School record not found" });
+    expect(sqlOf(state.wheres.at(-1)).params).toEqual(["sc-other", STUDENT_ID]);
+    expect(state.writes).toEqual([]);
+  });
+
+  it("saves an edit after re-validating the whole record", async () => {
+    state.selectRows = [row];
+    expect(await updateSchoolField(STUDENT_ID, "sc1", "subjects", "Mathematics, Physics")).toEqual({ error: null });
+    expect(state.writes[0].payload).toMatchObject({ subjects: ["Mathematics", "Physics"], schoolName: row.schoolName });
   });
 });
 

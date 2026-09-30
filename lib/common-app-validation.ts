@@ -201,3 +201,72 @@ export function buildSibling(input: Partial<Record<string, string>>): Result<Sib
   }
   return ok(values);
 }
+
+export const CURRICULA = ["IGCSE", "A Level", "IB", "AP", "National", "Other"] as const;
+export const MAX_SUBJECTS = 20;
+
+export interface SchoolValues {
+  schoolName: string;
+  cityCountry: string;
+  curriculum: string;
+  fromDate: string;
+  toDate: string;
+  subjects: string[];
+}
+
+export const SCHOOL_EDITABLE_FIELDS = ["schoolName", "cityCountry", "curriculum", "fromDate", "toDate", "subjects"] as const;
+
+function cleanRequiredDate(value: string, label: string, allowPresent: boolean): Result<string> {
+  if (allowPresent && value.trim().toLowerCase() === "present") return ok("present");
+  const date = cleanDate(value);
+  if (!date.ok || date.value === "") return fail(`${label}: enter a date`);
+  return date;
+}
+
+export function parseSubjects(value: string): Result<string[]> {
+  const seen = new Set<string>();
+  const subjects: string[] = [];
+  for (const part of value.split(/[,\n]/)) {
+    const name = part.trim().replace(/\s+/g, " ");
+    if (name === "") continue;
+    if (name.length > 60) return fail("Each subject must be 60 characters or fewer");
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    subjects.push(name);
+  }
+  if (subjects.length > MAX_SUBJECTS) return fail(`List at most ${MAX_SUBJECTS} subjects`);
+  return ok(subjects);
+}
+
+export function buildSchool(input: Partial<Record<string, string>>): Result<SchoolValues> {
+  const schoolName = cleanRequiredText(input.schoolName ?? "");
+  if (!schoolName.ok) return fail(`School name: ${schoolName.error}`);
+  const cityCountry = cleanText(input.cityCountry ?? "", 100);
+  if (!cityCountry.ok) return fail(`City / country: ${cityCountry.error}`);
+  const curriculum = cleanText(input.curriculum ?? "", 40);
+  if (!curriculum.ok) return fail(`Curriculum: ${curriculum.error}`);
+  const fromDate = cleanRequiredDate(input.fromDate ?? "", "From", false);
+  if (!fromDate.ok) return fromDate;
+  const toDate = cleanRequiredDate(input.toDate ?? "", "To", true);
+  if (!toDate.ok) return toDate;
+  if (toDate.value !== "present" && toDate.value < fromDate.value) return fail("To must be on or after From");
+  const subjects = parseSubjects(input.subjects ?? "");
+  if (!subjects.ok) return subjects;
+
+  return ok({
+    schoolName: schoolName.value,
+    cityCountry: cityCountry.value,
+    curriculum: curriculum.value,
+    fromDate: fromDate.value,
+    toDate: toDate.value,
+    subjects: subjects.value,
+  });
+}
+
+export function applySchoolEdit(row: SchoolValues, field: string, value: string): Result<SchoolValues> {
+  if (!(SCHOOL_EDITABLE_FIELDS as readonly string[]).includes(field)) return fail("Field is not editable");
+  const input: Record<string, string> = { ...row, subjects: row.subjects.join(", ") };
+  input[field] = value;
+  return buildSchool(input);
+}

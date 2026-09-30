@@ -25,6 +25,11 @@ npm test                  # vitest
 
 App runs at `http://localhost:3000` (or the next free port if 3000 is taken).
 
+## Deploying
+
+See [docs/DEPLOY.md](docs/DEPLOY.md). The target server also hosts other
+services, so follow its rules on what not to touch.
+
 ## Database migrations
 
 The schema lives in `db/schema.ts`. Every change to it ships as a SQL file

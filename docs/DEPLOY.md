@@ -1,10 +1,8 @@
 # Deploying BEIC Portal to the shared server
 
 Runbook for putting the portal on the owner's own server over SSH.
-Written 2026-09-30, before
-the server and domain existed, so nothing here has been tried on the real
-machine yet. The first person to deploy it should correct this file
-wherever reality differs, and commit the fix.
+First used for a real deploy on 2026-10-01. Correct this file wherever
+reality differs, and commit the fix.
 
 ## Hard rules
 
@@ -87,27 +85,24 @@ server** rather than the defaults below:
 - Which branch to deploy.
 - Whether to seed demo data. For a real launch, don't: the seed creates
   accounts with known passwords (see README). Create the real teacher
-  account instead.
+  account instead, as `beic` in the app directory:
+  `node db/set-teacher.mjs <email> <full name>`. It prints a generated
+  password. Run it again on an existing teacher to reset the password and
+  sign them out everywhere.
 
-## Phase 3: fix these in the app before real users
+## Phase 3: known gaps in the app
 
-Found while writing this runbook. Not yet done.
-
-- **Uploads over 1MB fail.** Next.js caps Server Action bodies at 1MB by
-  default, and document upload goes through a Server Action, while the
-  app advertises a 10MB limit (`lib/constants.ts`). Set
-  `experimental.serverActions.bodySizeLimit` in `next.config.ts` to a bit
-  over 10MB (the docs suggest 10 to 20KB of room for multipart overhead)
-  and match `client_max_body_size` in nginx. Check the current docs in
-  `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/serverActions.md`.
 - **Document paths are absolute.** `student_documents.storage_path` stores
   the full path under `process.cwd()/storage`. Moving the app directory
   breaks every existing download. Pick the final directory once and keep
   it.
-- **No login rate limiting or lockout**, and no security headers (HSTS,
-  etc.). HSTS can go in the proxy config for this site only.
-- Session cookie is already `httpOnly`, `sameSite=lax`, and `secure` when
-  `NODE_ENV=production`. The systemd unit must set `NODE_ENV=production`.
+- **Login throttling is in memory.** 5 failures per email or 20 per IP in
+  15 minutes blocks further attempts. It resets on restart and assumes a
+  single app process. The client IP comes from `X-Real-IP`, so the proxy
+  must set it.
+- Session cookie is `httpOnly`, `sameSite=lax`, and `secure` when
+  `NODE_ENV=production`. The systemd unit must set `NODE_ENV=production`,
+  and login only sticks over HTTPS.
 
 ## Phase 4: install
 
@@ -144,11 +139,16 @@ SESSION_COOKIE_NAME=beic_session
 Build and migrate (as beic, in the app directory):
 
 ```bash
-npm ci
+npm ci                      # see the lockfile note below if this refuses
 npm run build
 npm run db:migrate          # creates all tables; safe to re-run
 mkdir -p storage && chmod 700 storage
 ```
+
+If `npm ci` says the lockfile is out of sync, the server's npm is older
+than the one that wrote `package-lock.json`. Regenerate it locally with
+the server's npm version (`npx npm@<version> install --package-lock-only`),
+commit, and pull.
 
 `npm start` also runs migrations before starting, so this is just to see
 any failure up front.
@@ -213,12 +213,19 @@ server {
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d <domain>     # only this domain, never a bare `certbot --nginx`
+sudo certbot --nginx --redirect -d <domain> -d www.<domain>   # only these names, never a bare `certbot --nginx`
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-After certbot, add HSTS to this site's HTTPS server block only:
+After certbot, add HSTS to this site's HTTPS server block only. If the
+server has a shared `snippets/security-headers.conf` (with HSTS), include
+that, as the other sites do. Otherwise:
 `add_header Strict-Transport-Security "max-age=31536000" always;`
+
+When writing root-owned files over a non-interactive SSH session, write a
+temp file and `sudo install -m 644 -o root -g root tmp dest`. Piping a
+password into `sudo -S tee dest <<EOF` sends the password into the file
+instead of the heredoc.
 
 Caddy version: add a block for this domain only, `caddy validate`, then
 reload. Caddy gets the certificate by itself.
@@ -248,9 +255,26 @@ reload. Caddy gets the certificate by itself.
 Two things hold data: the database and `storage/` (uploaded documents and
 avatars). Back up both, together.
 
+`pg_dump beic` as `beic` fails because Postgres only allows password
+logins over TCP here, so the job reads `DATABASE_URL` from `.env`.
+`/srv/beic-portal/backup.sh` (root-owned, mode 750, group `beic`):
+
 ```bash
-# /etc/cron.d/beic-portal-backup, runs as beic
-15 3 * * * beic pg_dump -Fc beic > /srv/beic-portal/backups/db-$(date +\%F).dump && tar -czf /srv/beic-portal/backups/storage-$(date +\%F).tgz -C /srv/beic-portal/app storage && find /srv/beic-portal/backups -mtime +14 -delete
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /srv/beic-portal/app
+DATABASE_URL=$(grep -oP '(?<=^DATABASE_URL=).*' .env)
+d=$(date +%F)
+pg_dump -Fc -f /srv/beic-portal/backups/db-$d.dump "$DATABASE_URL"
+tar -czf /srv/beic-portal/backups/storage-$d.tgz storage
+find /srv/beic-portal/backups -type f -mtime +14 -delete
+```
+
+`/etc/cron.d/beic-portal-backup`:
+
+```
+15 3 * * * beic /srv/beic-portal/backup.sh
 ```
 
 Keep a copy off the server too; a backup on the same disk doesn't survive

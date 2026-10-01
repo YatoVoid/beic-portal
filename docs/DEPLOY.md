@@ -268,7 +268,7 @@ cd /srv/beic-portal/app
 DATABASE_URL=$(grep -oP '(?<=^DATABASE_URL=).*' .env)
 d=$(date +%F)
 pg_dump -Fc -f /srv/beic-portal/backups/db-$d.dump "$DATABASE_URL"
-tar -czf /srv/beic-portal/backups/storage-$d.tgz storage
+tar -czf /srv/beic-portal/backups/storage-$d.tgz -C /srv/beic-portal storage
 find /srv/beic-portal/backups -type f -mtime +14 -delete
 ```
 

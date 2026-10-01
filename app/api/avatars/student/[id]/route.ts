@@ -5,8 +5,9 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { getCurrentUser } from "@/lib/server/auth";
+import { AVATARS_DIR } from "@/lib/server/storage";
 
-const AVATAR_PATH = (id: string) => path.join(process.cwd(), "storage", "avatars", "students", `${id}.png`);
+const AVATAR_PATH = (id: string) => path.join(AVATARS_DIR, "students", `${id}.png`);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

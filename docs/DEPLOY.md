@@ -134,6 +134,7 @@ SQL
 ```
 DATABASE_URL=postgres://beic:<password>@127.0.0.1:5432/beic
 SESSION_COOKIE_NAME=beic_session
+STORAGE_DIR=/srv/beic-portal/storage
 ```
 
 Build and migrate (as beic, in the app directory):
@@ -142,7 +143,7 @@ Build and migrate (as beic, in the app directory):
 npm ci                      # see the lockfile note below if this refuses
 npm run build
 npm run db:migrate          # creates all tables; safe to re-run
-mkdir -p storage && chmod 700 storage
+mkdir -p /srv/beic-portal/storage && chmod 700 /srv/beic-portal/storage
 ```
 
 If `npm ci` says the lockfile is out of sync, the server's npm is older
@@ -291,7 +292,9 @@ It refuses to run if tracked files were edited on the server, takes a
 timestamped backup of the database and uploads into
 `/srv/beic-portal/backups/pre-deploy-*`, pulls `main` (fast-forward only),
 installs, runs migrations, builds, restarts, and waits for `/login` to
-answer.
+answer. If anything after the pull fails, it resets to the previous
+commit, rebuilds, and restarts, because a failed `next build` has already
+overwritten the files the running app serves.
 
 ### What keeps live data safe
 
@@ -299,13 +302,12 @@ Code comes from git. Data never does, in either direction.
 
 - **Database.** Lives only in the server's Postgres. Nothing in a deploy
   writes rows. Local runs use their own throwaway database.
-- **Uploads.** Live in `/srv/beic-portal/storage`, outside the checkout.
-  `app/storage` is a symlink to it, and `/storage` is gitignored, so a
-  pull, `git clean`, or a fresh clone can't touch them. The deploy script
-  stops if the symlink is missing. After a fresh clone, recreate it:
-  `sudo -u beic ln -s /srv/beic-portal/storage /srv/beic-portal/app/storage`.
-  Stored document paths go through `app/storage`, so keep the app at
-  `/srv/beic-portal/app`.
+- **Uploads.** Live in `STORAGE_DIR` from `.env`, set to
+  `/srv/beic-portal/storage`, outside the checkout, so a pull,
+  `git clean`, or a fresh clone can't touch them. The deploy script stops
+  if `STORAGE_DIR` is unset or inside the checkout. Don't use a symlink
+  from `app/storage` instead: Turbopack follows it during the build and
+  fails because it points outside the project.
 - **Secrets.** `.env` is gitignored and stays on the server.
 - **Migrations.** `db/migrate.mjs` refuses any pending migration with
   `DROP TABLE/COLUMN/SCHEMA/TYPE`, `TRUNCATE`, `DELETE FROM`, or a column

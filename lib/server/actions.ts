@@ -22,6 +22,7 @@ import { createSession, destroySession, getCurrentUser, hashPassword, verifyPass
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "./login-throttle";
 import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
 import { cleanUploadName } from "@/lib/upload-name";
+import { AVATARS_DIR, DOCUMENTS_DIR } from "./storage";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 import {
@@ -38,8 +39,8 @@ import {
 
 export type FieldResult = { error: string | null };
 
-const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
-const AVATAR_STORAGE_ROOT = path.join(process.cwd(), "storage", "avatars");
+const STORAGE_ROOT = DOCUMENTS_DIR;
+const AVATAR_STORAGE_ROOT = AVATARS_DIR;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -8,6 +8,7 @@ const fullName = nameParts.join(" ").trim();
 if (!email || !fullName) {
   console.error("usage: node db/set-teacher.mjs <email> <full name>");
   console.error("Creates the teacher, or resets an existing account's password and signs it out everywhere.");
+  console.error("Set NEW_PASSWORD to choose the password; otherwise one is generated.");
   process.exit(1);
 }
 if (!process.env.DATABASE_URL) {
@@ -15,7 +16,11 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const password = randomBytes(12).toString("base64url");
+const password = process.env.NEW_PASSWORD || randomBytes(12).toString("base64url");
+if (password.length < 8) {
+  console.error("NEW_PASSWORD must be at least 8 characters");
+  process.exit(1);
+}
 const hash = await bcrypt.hash(password, 10);
 const sql = postgres(process.env.DATABASE_URL, { max: 1, connect_timeout: 10, onnotice: () => {} });
 
@@ -29,7 +34,7 @@ try {
     if (user.role !== "teacher") throw new Error(`${email} exists as a ${user.role}, not a teacher`);
     await tx`delete from sessions where user_id = ${user.id}`;
   });
-  console.log(`${email}\npassword: ${password}`);
+  console.log(process.env.NEW_PASSWORD ? `${email}: password updated` : `${email}\npassword: ${password}`);
 } catch (err) {
   console.error("failed:", err.message);
   process.exitCode = 1;

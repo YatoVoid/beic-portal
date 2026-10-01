@@ -284,13 +284,14 @@ the disk. Test a restore once into a scratch database
 ## Updating later
 
 ```bash
-cd /srv/beic-portal/app
-sudo -u beic git pull
-sudo -u beic npm ci
-sudo -u beic npm run build
+sudo -u beic /srv/beic-portal/backup.sh
+sudo -u beic bash -c 'cd ~/app && git pull && npm ci && npm run build'
 sudo systemctl restart beic-portal   # runs pending migrations, then starts
 journalctl -u beic-portal -n 30 --no-pager
 ```
+
+`/srv/beic-portal` is mode 750, so an admin login can't `cd` into it;
+run the steps as `beic` as shown.
 
 Take a `pg_dump` before any deploy that includes a new file in
 `db/migrations/`. Read the new SQL first. Renames and dropped columns lose

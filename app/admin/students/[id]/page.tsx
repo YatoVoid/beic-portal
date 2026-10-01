@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProfileHeader } from "@/components/ProfileHeader";
 import { StudentTabs } from "@/components/StudentTabs";
+import { DeleteStudentSection } from "@/components/DeleteStudentSection";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getStudent, getStudentIdForUser } from "@/lib/server/data";
 import { getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "@/lib/server/student-fields";
@@ -34,6 +35,7 @@ export default async function StudentPage({ params }: PageProps<"/admin/students
           universityFields={universityFields}
           documentFields={documentFields}
         />
+        <DeleteStudentSection studentId={student.id} fullName={student.fullName} />
       </main>
     </>
   );

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { studentDocuments, students } from "@/db/schema";
 import { getCurrentUser } from "@/lib/server/auth";
+import { contentDisposition } from "@/lib/upload-name";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${doc.fileName}"`,
+      "Content-Disposition": contentDisposition(doc.fileName),
     },
   });
 }

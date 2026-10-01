@@ -4,7 +4,7 @@ import { and, eq, desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { mkdir, writeFile, unlink } from "fs/promises";
+import { mkdir, writeFile, unlink, rm } from "fs/promises";
 import path from "path";
 import { db } from "@/db";
 import {
@@ -21,6 +21,7 @@ import {
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "./login-throttle";
 import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
+import { cleanUploadName } from "@/lib/upload-name";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
 import {
@@ -40,6 +41,7 @@ export type FieldResult = { error: string | null };
 const STORAGE_ROOT = path.join(process.cwd(), "storage", "documents");
 const AVATAR_STORAGE_ROOT = path.join(process.cwd(), "storage", "avatars");
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function requireUser() {
   const user = await getCurrentUser();
@@ -207,26 +209,37 @@ export async function uploadStudentDocument(formData: FormData) {
   const documentId = String(formData.get("documentId") ?? "");
   const file = formData.get("file") as File | null;
   if (!file || !studentId || !documentId) throw new Error("Missing upload data");
+  if (!UUID_RE.test(studentId) || !UUID_RE.test(documentId)) throw new Error("Document not found");
   if (file.size > MAX_UPLOAD_BYTES) throw new Error(`File is larger than ${MAX_UPLOAD_LABEL}`);
 
   await assertStudentAccess(studentId, user.id, user.role);
 
+  const [doc] = await db
+    .select({ storagePath: studentDocuments.storagePath })
+    .from(studentDocuments)
+    .where(and(eq(studentDocuments.id, documentId), eq(studentDocuments.studentId, studentId)))
+    .limit(1);
+  if (!doc) throw new Error("Document not found");
+
+  const fileName = cleanUploadName(file.name);
   const dir = path.join(STORAGE_ROOT, studentId);
   await mkdir(dir, { recursive: true });
-  const storedName = `${documentId}-${file.name}`;
-  const storagePath = path.join(dir, storedName);
+  const storagePath = path.join(dir, `${documentId}-${fileName}`);
   await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
+  if (doc.storagePath && doc.storagePath !== storagePath) {
+    await unlink(doc.storagePath).catch(() => {});
+  }
 
   await db
     .update(studentDocuments)
     .set({
       status: "uploaded",
-      fileName: file.name,
+      fileName,
       storagePath,
       uploadedAt: new Date(),
       uploadedByUserId: user.id,
     })
-    .where(eq(studentDocuments.id, documentId));
+    .where(and(eq(studentDocuments.id, documentId), eq(studentDocuments.studentId, studentId)));
 
   revalidatePath(`/admin/students/${studentId}`);
 }
@@ -280,6 +293,36 @@ export async function deleteStudentDocument(studentId: string, documentId: strin
     .where(eq(studentDocuments.id, documentId));
 
   revalidatePath(`/admin/students/${studentId}`);
+}
+
+export async function deleteStudent(studentId: string): Promise<FieldResult> {
+  const user = await requireUser();
+  if (user.role !== "teacher") throw new Error("Only a teacher can delete a student");
+  if (!UUID_RE.test(studentId)) return { error: "Student not found." };
+
+  const deleted = await db.transaction(async (tx) => {
+    const [student] = await tx
+      .select({ fullName: students.fullName, userId: students.userId })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+    if (!student) return null;
+
+    await tx.delete(students).where(eq(students.id, studentId));
+    if (student.userId) {
+      await tx.delete(users).where(and(eq(users.id, student.userId), eq(users.role, "student")));
+    }
+    return student;
+  });
+  if (!deleted) return { error: "Student not found." };
+
+  // Files go after the commit so a failed transaction never leaves rows pointing at deleted files.
+  await rm(path.join(STORAGE_ROOT, studentId), { recursive: true, force: true }).catch(() => {});
+  await rm(path.join(AVATAR_STORAGE_ROOT, "students", `${studentId}.png`), { force: true }).catch(() => {});
+
+  console.info(`student deleted id=${studentId} name=${JSON.stringify(deleted.fullName)} by=${user.id}`);
+  revalidatePath("/admin");
+  redirect("/admin");
 }
 
 export async function addDocumentRequirement(studentId: string, formData: FormData) {

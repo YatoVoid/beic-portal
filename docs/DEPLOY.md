@@ -284,22 +284,46 @@ the disk. Test a restore once into a scratch database
 ## Updating later
 
 ```bash
-sudo -u beic /srv/beic-portal/backup.sh
-sudo -u beic bash -c 'cd ~/app && git pull && npm ci && npm run build'
-sudo systemctl restart beic-portal   # runs pending migrations, then starts
-journalctl -u beic-portal -n 30 --no-pager
+sudo bash /srv/beic-portal/app/scripts/deploy.sh
 ```
 
-`/srv/beic-portal` is mode 750, so an admin login can't `cd` into it;
-run the steps as `beic` as shown.
+It refuses to run if tracked files were edited on the server, takes a
+timestamped backup of the database and uploads into
+`/srv/beic-portal/backups/pre-deploy-*`, pulls `main` (fast-forward only),
+installs, runs migrations, builds, restarts, and waits for `/login` to
+answer.
 
-Take a `pg_dump` before any deploy that includes a new file in
-`db/migrations/`. Read the new SQL first. Renames and dropped columns lose
-data if drizzle generated them as drop-and-add.
+### What keeps live data safe
+
+Code comes from git. Data never does, in either direction.
+
+- **Database.** Lives only in the server's Postgres. Nothing in a deploy
+  writes rows. Local runs use their own throwaway database.
+- **Uploads.** Live in `/srv/beic-portal/storage`, outside the checkout.
+  `app/storage` is a symlink to it, and `/storage` is gitignored, so a
+  pull, `git clean`, or a fresh clone can't touch them. The deploy script
+  stops if the symlink is missing. After a fresh clone, recreate it:
+  `sudo -u beic ln -s /srv/beic-portal/storage /srv/beic-portal/app/storage`.
+  Stored document paths go through `app/storage`, so keep the app at
+  `/srv/beic-portal/app`.
+- **Secrets.** `.env` is gitignored and stays on the server.
+- **Migrations.** `db/migrate.mjs` refuses any pending migration with
+  `DROP TABLE/COLUMN/SCHEMA/TYPE`, `TRUNCATE`, `DELETE FROM`, or a column
+  type change. A refused migration stops the deploy before the build, and
+  the old version keeps serving. To run one on purpose, read the SQL, take
+  a backup, then run it by name:
+  `sudo -u beic bash -c 'cd ~/app && ALLOW_DESTRUCTIVE_MIGRATION=0003_x node db/migrate.mjs'`.
+  Drizzle sometimes writes a column rename as drop-and-add; edit that SQL
+  into a `RENAME COLUMN` instead.
+- **Seed.** `npm run db:seed` refuses when `NODE_ENV=production` or the
+  database already has any user, so demo accounts can't land on the real
+  database.
+- **`drizzle-kit push`** is never run against the server. Schema changes
+  go through committed migration files only.
 
 Rollback: `git checkout <previous commit>`, `npm ci`, `npm run build`,
 restart. Migrations don't roll back by themselves. If a migration changed
-data, restore the dump taken before the deploy.
+data, restore the `pre-deploy` dump taken before it.
 
 ## After deploying
 

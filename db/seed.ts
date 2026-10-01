@@ -15,6 +15,13 @@ import {
 import { students as mockStudents } from "../lib/data";
 
 async function main() {
+  // The seed creates logins with published passwords, so it must never run against a real database.
+  const existing = await db.select({ id: users.id }).from(users).limit(1);
+  if (process.env.NODE_ENV === "production" || existing.length) {
+    console.error("refusing to seed: NODE_ENV is production or the database already has users");
+    process.exit(1);
+  }
+
   console.log("seeding...");
 
   const [teacher] = await db

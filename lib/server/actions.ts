@@ -2,6 +2,7 @@
 
 import { and, eq, desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
@@ -18,6 +19,7 @@ import {
   schoolRecords,
 } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "./auth";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "./login-throttle";
 import { getStudentFieldDefs, getActivityFieldDefs, getUniversityFieldDefs, getDocumentFieldDefs } from "./student-fields";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, STANDARD_DOCUMENT_NAMES } from "@/lib/constants";
 import type { ApplicationCycle, ApplicationStatus } from "@/lib/types";
@@ -59,16 +61,30 @@ async function assertStudentAccess(studentId: string, userId: string, role: stri
 
 export type LoginState = { error: string | null };
 
+const DUMMY_PASSWORD_HASH = "$2b$10$Zj0q7S97B0RUfj015WKG9uujJQxH2I2sypy6JtOU55VRuIIyXCW9G";
+
 export async function login(_prevState: LoginState, formData: FormData): Promise<LoginState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
 
+  const ip = (await headers()).get("x-real-ip") ?? "unknown";
+
+  if (isLoginBlocked(email, ip)) {
+    console.warn(`login blocked: too many failures email=${email} ip=${ip}`);
+    return { error: "Too many failed attempts. Try again in 15 minutes." };
+  }
+
   const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
   const user = rows[0];
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  // Compare against a dummy hash when the account doesn't exist so response time doesn't reveal which emails are registered.
+  const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+  if (!user || !ok) {
+    recordLoginFailure(email, ip);
+    console.warn(`login failed email=${email} ip=${ip}`);
     return { error: "Incorrect email or password." };
   }
 
+  clearLoginFailures(email);
   await createSession(user.id);
   redirect("/admin");
 }
